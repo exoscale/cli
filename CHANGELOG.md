@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- networking: VPC Subnets support IPv6: `exo networking vpc subnet create` accepts the `inet6` and `dual` address families and a `--ipv6-block` (within `fd00::/8`); `vpc show`, `vpc subnet list` and `vpc subnet show` show the IPv6 block and the instances' IPv6 addresses
+- compute: add `--ipv6` to `exo compute instance attach-to-subnet` and an `ipv6=IP` option to `--vpc-subnet` on `exo compute instance create`; `instance show` and `instance-pool show` show the IPv6 address and block of VPC Subnets
+
+### Improvements
+
+- go.mod: bump egoscale to v3.1.67
+
+### Bug fixes
+
+- compute: `exo compute instance show` no longer prints `<nil>` for the IPv4 address of an instance on a VPC Subnet without an IPv4 block
+
 ## 1.106.0
 
 ### Features
