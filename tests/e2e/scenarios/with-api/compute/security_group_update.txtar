@@ -1,0 +1,47 @@
+# Test: exo compute security-group update renames SGs and changes their
+# description in place.
+# Full lifecycle: create two SGs, update each field alone and both at once,
+# test name conflict and not-found errors, delete both.
+# TEST_ZONE and TEST_RUN_ID are injected by the API test runner.
+
+# security-group commands have no --zone flag, they use the default zone
+env EXOSCALE_ZONE=$TEST_ZONE
+
+# Setup: create the primary Security Group with a description
+exec exo --output-format json compute security-group create $TEST_RUN_ID-sg-a --description 'e2e initial description'
+json-setenv SG_A_ID id stdout
+defer exo compute security-group delete -f $SG_A_ID
+
+# Setup: create a second SG whose name will be used for the conflict test
+exec exo --output-format json compute security-group create $TEST_RUN_ID-sg-b
+json-setenv SG_B_ID id stdout
+defer exo compute security-group delete -f $SG_B_ID
+
+# Update --description only: the name must be left unchanged
+exec exo --output-format json compute security-group update $SG_A_ID --description 'e2e updated description'
+stdout '"description": ?"e2e updated description"'
+stdout $TEST_RUN_ID-sg-a
+
+# Update --name only: the description must be left unchanged
+exec exo --output-format json compute security-group update $SG_A_ID --name $TEST_RUN_ID-sg-a-renamed
+stdout $TEST_RUN_ID-sg-a-renamed
+stdout '"description": ?"e2e updated description"'
+
+exec exo --output-format json compute security-group show $TEST_RUN_ID-sg-a-renamed
+stdout $SG_A_ID
+
+# Both flags at once, addressed by name
+exec exo --output-format json compute security-group update $TEST_RUN_ID-sg-a-renamed --name $TEST_RUN_ID-sg-a --description 'e2e final description'
+stdout '"name": ?"'$TEST_RUN_ID-sg-a'"'
+stdout '"description": ?"e2e final description"'
+
+# --quiet prints nothing
+exec exo --quiet compute security-group update $SG_A_ID --description 'e2e quiet description'
+! stdout .
+
+# Conflict: renaming to an already-existing name must surface the API error
+! exec exo compute security-group update $SG_A_ID --name $TEST_RUN_ID-sg-b
+stderr 'already exists'
+
+! exec exo compute security-group update no-such-sg --name whatever
+stderr 'not found'
