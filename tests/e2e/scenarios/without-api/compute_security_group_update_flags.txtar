@@ -1,0 +1,49 @@
+# Test: compute security-group update --help shows the --name and --description
+# flags and the "set" alias, and invocations rejected before any API call fail
+# with a usage error. The config is passed with --config: XDG_CONFIG_HOME is
+# ignored on macOS.
+
+exec exo compute security-group update --help
+stdout '--description string'
+stdout '--name string'
+stdout 'This command updates a Compute instance Security Group'
+
+exec exo compute security-group set --help
+stdout 'updates a Compute instance Security Group'
+
+exec exo compute security-group --help
+stdout ' +update +Update a Security Group'
+
+# At least one of --name/--description must be set, checked before any API call
+! exec exo --config exoscale.toml compute security-group update my-sg
+stderr 'either --name or --description is required'
+stderr 'Usage:'
+
+! exec exo --config exoscale.toml compute security-group set my-sg
+stderr 'either --name or --description is required'
+
+! exec exo --config exoscale.toml compute security-group update --name foo
+stderr 'missing arguments'
+
+! exec exo --config exoscale.toml compute security-group update my-sg --name ''
+stderr '--name must not be empty'
+stderr 'Usage:'
+
+! exec exo --config exoscale.toml compute security-group update my-sg --description ''
+stderr 'clearing the description is not supported yet'
+stderr 'Usage:'
+
+! exec exo --config exoscale.toml compute security-group update my-sg --name '' --description 'whatever'
+stderr '--name must not be empty'
+
+! exec exo --config exoscale.toml compute security-group update my-sg --name whatever --description ''
+stderr 'clearing the description is not supported yet'
+
+-- exoscale.toml --
+defaultaccount = "test"
+
+[[accounts]]
+name = "test"
+key = "EXOtest123"
+secret = "testsecret123"
+defaultZone = "ch-gva-2"

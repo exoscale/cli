@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- compute: add `exo compute security-group update` command (#981)
+
 ## 1.106.0
 
 ### Features
