@@ -1,19 +1,19 @@
 {
-    "version": "1.105.0",
+    "version": "1.106.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/exoscale/cli/releases/download/v1.105.0/exoscale-cli_1.105.0_windows_amd64.zip",
+            "url": "https://github.com/exoscale/cli/releases/download/v1.106.0/exoscale-cli_1.106.0_windows_amd64.zip",
             "bin": [
                 "exo.exe"
             ],
-            "hash": "ffbd67d724110f9f5db308a4c64801ee5b54f2322b35aa23b802ec7b077b3975"
+            "hash": "81c4188e31862ee6402ccee6af5ef85a26a5b6d2cbf16319f125ce18d0b38886"
         },
         "arm64": {
-            "url": "https://github.com/exoscale/cli/releases/download/v1.105.0/exoscale-cli_1.105.0_windows_arm64.zip",
+            "url": "https://github.com/exoscale/cli/releases/download/v1.106.0/exoscale-cli_1.106.0_windows_arm64.zip",
             "bin": [
                 "exo.exe"
             ],
-            "hash": "964ae9063db7df48d7cdab24a52e5031bbf869f84479ce507361acd337670376"
+            "hash": "7863ac3856b760acdf365eab3621f12bea54f1e02b88b2ef19c4ebadda82b35d"
         }
     },
     "homepage": "https://github.com/exoscale/cli",
