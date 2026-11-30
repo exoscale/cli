@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.106.0
 
 ### Features
 
-- compute: add `--labels` (`-l`) filter to `exo compute instance list`
+- compute: add `--labels` (`-l`) filter to `exo compute instance list` (#977)
 
 ### Improvements
 
