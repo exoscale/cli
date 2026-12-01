@@ -126,7 +126,7 @@ func Test_cliCommandUse_listFollowedByArgs(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			actual, err := cliCommandUse(tt.cmd)
+			actual, _, err := cliCommandUse(tt.cmd)
 
 			// RegisterCLICommand fails the same way, so that the CLI doesn't
 			// start with an ambiguous command.

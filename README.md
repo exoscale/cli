@@ -95,6 +95,76 @@ Additional information and tutorials are available [on Exoscale's community webs
 
 ## Integrations
 
+### MCP
+
+`exo mcp serve` exposes selected CLI commands as tools over `stdio`. Create,
+read, update and delete commands can all be enabled independently. Nothing is
+exposed by default. Repeat `--allow-command` with each exact command path.
+Groups, aliases, hidden commands, `config` and `mcp` are not accepted.
+
+For example, add this to your MCP client's server configuration:
+
+```json
+{
+  "mcpServers": {
+    "exoscale": {
+      "command": "exo",
+      "args": [
+        "--use-account", "automation",
+        "mcp", "serve",
+        "--allow-command", "compute instance create",
+        "--allow-command", "compute instance list",
+        "--allow-command", "compute instance update",
+        "--allow-command", "compute instance delete"
+      ]
+    }
+  }
+}
+```
+
+Use the full path to `exo` if your client cannot find it on `PATH`. Replace
+`automation` with a dedicated CLI profile, or use the existing credential
+environment variables. The server can list its tools without credentials.
+Workers load the profile when a tool is called.
+
+Each enabled command becomes a tool such as `exo_compute_instance_list`.
+Tool input has an `arguments` array for positionals and a `flags` object using
+long flag names without `--`. Booleans and numbers use JSON types. String slice
+and string array flags accept arrays of strings. Other flags use their CLI
+string syntax. Framework commands retain positional labels, required/optional
+markers and variadic ordering in their schemas. Command-specific validation
+stays in the CLI, including flags that change positional requirements.
+For example:
+
+```json
+{
+  "arguments": [],
+  "flags": {"zone": "ch-gva-2"}
+}
+```
+
+Global flags, including `--config`, `--use-account` and `--timeout`, cannot be
+changed by tools. Set them when starting the server. Calls run in separate CLI
+processes without a shell or interactive stdin, with JSON output enabled.
+Quiet mode isn't forced, because it suppresses some command results.
+Pass `"force": true` explicitly for commands that require confirmation.
+Interactive commands are not supported.
+
+Tool results contain `result` (parsed JSON, or text for commands without JSON
+output) and optional `stderr`. Each output stream is capped at 1 MiB, with
+`truncated: true` when output was discarded. HTTP tracing is disabled in workers
+to avoid returning credential traces.
+
+The allowlist is enforced by the server, not by MCP annotations or client
+approval dialogs. It grants the full selected command, including its flags and
+local file access. It is not a sandbox and does not redact secrets returned by
+an allowed command. Use least-privilege Exoscale IAM credentials and only allow
+commands you trust.
+
+`--call-timeout` defaults to `5m`. Timeouts and client cancellation stop the
+local process, but do not roll back cloud operations. Check the resource state
+before retrying a mutation.
+
 ### Fig
 
 When using [Fig](https://fig.io) you can run this command to output Fig completion spec:

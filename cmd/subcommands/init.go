@@ -30,6 +30,7 @@ import (
 	_ "github.com/exoscale/cli/cmd/kms/crypto"
 	_ "github.com/exoscale/cli/cmd/kms/key"
 	_ "github.com/exoscale/cli/cmd/kms/keystore"
+	_ "github.com/exoscale/cli/cmd/mcp"
 	_ "github.com/exoscale/cli/cmd/networking"
 	_ "github.com/exoscale/cli/cmd/networking/vpc"
 	_ "github.com/exoscale/cli/cmd/storage"

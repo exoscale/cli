@@ -46,6 +46,7 @@ func findTestScripts(dir string) ([]string, error) {
 // setupTestEnv configures the test environment for testscript scenarios.
 // withAPI controls whether API credentials should be forwarded.
 func setupTestEnv(e *testscript.Env, withAPI bool) error {
+	e.Setenv("CLI_ROOT", cliRoot)
 	// Redirect config directory to test's temp directory
 	// This isolates config file changes per test
 	configDir := filepath.Join(e.WorkDir, ".config")

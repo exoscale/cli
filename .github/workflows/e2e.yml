@@ -46,6 +46,8 @@ jobs:
             run: TestScriptsAPIStorage
           - suite: kms
             run: TestScriptsAPIKMS
+          - suite: mcp
+            run: TestScriptsAPIMCP
     steps:
       - uses: actions/checkout@v7.0.1
 

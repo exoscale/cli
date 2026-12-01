@@ -2,6 +2,7 @@ package clicmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -364,8 +365,8 @@ func cliCommandFlagSet(c cliCommand) (*pflag.FlagSet, error) {
 	return fs, nil
 }
 
-// cliCommandUse generates a string to be used as value for the cobra.Command
-// "Use" field from the specified cliCommand struct tags. Supported tags are:
+// cliCommandUse generates the cobra.Command "Use" field and positional metadata
+// from the specified cliCommand struct tags. Supported tags are:
 //   - cli-cmd:"<command name>": the name of the command (required).
 //   - cli-usage:"<usage help>": an optional string to use as argument label
 //     for the "use" command help.
@@ -380,10 +381,11 @@ func cliCommandFlagSet(c cliCommand) (*pflag.FlagSet, error) {
 //     argument can be followed by required ("#") single arguments, which take
 //     the last command line arguments (e.g. "FILE... DESTINATION"); an
 //     optional argument or another list can't follow it.
-func cliCommandUse(c cliCommand) (string, error) {
+func cliCommandUse(c cliCommand) (string, []PositionalArgument, error) {
 	var (
 		commandName string
 		use         = make([]string, 0)
+		arguments   = make([]PositionalArgument, 0)
 		afterList   bool
 	)
 
@@ -403,11 +405,12 @@ func cliCommandUse(c cliCommand) (string, error) {
 
 		if v, ok := cTypeField.Tag.Lookup("cli-arg"); ok {
 			argLabel := cliCommandArgLabel(cTypeField)
+			argument := PositionalArgument{Label: argLabel, Required: v == "#"}
 
 			// After a list, the arguments are split from the end: only required
 			// single arguments are unambiguous there.
 			if afterList && (v == "?" || cTypeField.Type.Kind() == reflect.Slice) {
-				return "", cliCommandImplemError{fmt.Sprintf(
+				return "", nil, cliCommandImplemError{fmt.Sprintf(
 					"field %s.%s: only required single arguments can follow a list argument",
 					cv.Type(),
 					cTypeField.Name,
@@ -424,7 +427,7 @@ func cliCommandUse(c cliCommand) (string, error) {
 
 			case t == reflect.Slice:
 				if cTypeField.Type.Elem().Kind() != reflect.String {
-					return "", cliCommandImplemError{fmt.Sprintf(
+					return "", nil, cliCommandImplemError{fmt.Sprintf(
 						"unsupported type []%s for field %s.%s",
 						cTypeField.Type.Elem().Kind(),
 						cv.Type(),
@@ -438,27 +441,29 @@ func cliCommandUse(c cliCommand) (string, error) {
 					use = append(use, argLabel+"...")
 				}
 				afterList = true
+				argument.Variadic = true
 
 			default:
-				return "", cliCommandImplemError{fmt.Sprintf(
+				return "", nil, cliCommandImplemError{fmt.Sprintf(
 					"unsupported type %s on field %s.%s",
 					cTypeField.Type.Kind(),
 					cv.Type(),
 					cTypeField.Name,
 				)}
 			}
+			arguments = append(arguments, argument)
 		}
 	}
 
 	if commandName == "" {
-		return "", cliCommandImplemError{
+		return "", nil, cliCommandImplemError{
 			fmt.Sprintf("`cli-cmd` tag missing from struct %s", cv.Type()),
 		}
 	}
 
 	use = append([]string{commandName}, use...)
 
-	return strings.Join(use, " "), nil
+	return strings.Join(use, " "), arguments, nil
 }
 
 // CliCommandDefaultPreRun is a convenience helper function that can be used
@@ -730,7 +735,11 @@ func CliCommandDefaultPreRun(c cliCommand, cmd *cobra.Command, args []string) er
 // RegisterCLICommand registers the specified cliCommand instance to the
 // current CLI framework (currently Cobra).
 func RegisterCLICommand(parent *cobra.Command, c cliCommand) error {
-	cmdUse, err := cliCommandUse(c)
+	cmdUse, arguments, err := cliCommandUse(c)
+	if err != nil {
+		return fmt.Errorf("error initializing CLI command: %s", err)
+	}
+	encoded, err := json.Marshal(arguments)
 	if err != nil {
 		return fmt.Errorf("error initializing CLI command: %s", err)
 	}
@@ -742,6 +751,9 @@ func RegisterCLICommand(parent *cobra.Command, c cliCommand) error {
 		Long:    c.CmdLong(),
 		PreRunE: c.CmdPreRun,
 		RunE:    c.CmdRun,
+		Annotations: map[string]string{
+			positionalArgumentsAnnotation: string(encoded),
+		},
 	}
 
 	cmdFlags, err := cliCommandFlagSet(c)

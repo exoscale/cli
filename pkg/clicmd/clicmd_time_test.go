@@ -60,7 +60,7 @@ func Test_cliCommandFlagSet_time(t *testing.T) {
 }
 
 func Test_cliCommandUse_time(t *testing.T) {
-	use, err := cliCommandUse(&testTimeCLICmd{})
+	use, _, err := cliCommandUse(&testTimeCLICmd{})
 	assert.NoError(t, err)
 	assert.Equal(t, "test-time [TIMESTAMP]", use)
 }
