@@ -1,0 +1,57 @@
+# Actual stdio tool calls against the real API, including typed flags.
+env EXOSCALE_ZONE=$TEST_ZONE
+env DOMAIN=$TEST_RUN_ID-mcp.net
+defer sh -c 'exo dns delete -f '$DOMAIN' >/dev/null 2>&1 || true'
+
+stdin create.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns create'
+
+stdin list.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns list'
+stdout $DOMAIN
+
+stdin add.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns add A'
+
+stdin show.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns show'
+stdout '"content":"192.0.2.1"'
+stdout '"ttl":300'
+
+stdin update.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns update A'
+
+stdin show.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns show'
+stdout '"content":"192.0.2.10"'
+stdout '"ttl":600'
+! stdout '"content":"192.0.2.1"'
+
+stdin remove.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns remove'
+
+stdin show.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns show'
+! stdout '192.0.2.'
+
+stdin delete.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns delete'
+
+stdin list.json
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command 'dns list'
+! stdout $DOMAIN
+
+-- create.json --
+{"method":"tools/call","params":{"name":"exo_dns_create","arguments":{"arguments":["$DOMAIN"]}}}
+-- list.json --
+{"method":"tools/call","params":{"name":"exo_dns_list","arguments":{"arguments":["$DOMAIN"]}}}
+-- add.json --
+{"method":"tools/call","params":{"name":"exo_dns_add_A","arguments":{"arguments":["$DOMAIN"],"flags":{"name":"www","address":"192.0.2.1","ttl":300}}}}
+-- show.json --
+{"method":"tools/call","params":{"name":"exo_dns_show","arguments":{"arguments":["$DOMAIN","A"]}}}
+-- update.json --
+{"method":"tools/call","params":{"name":"exo_dns_update_A","arguments":{"arguments":["$DOMAIN","www"],"flags":{"content":"192.0.2.10","ttl":600}}}}
+-- remove.json --
+{"method":"tools/call","params":{"name":"exo_dns_remove","arguments":{"arguments":["$DOMAIN","www"],"flags":{"force":true}}}}
+-- delete.json --
+{"method":"tools/call","params":{"name":"exo_dns_delete","arguments":{"arguments":["$DOMAIN"],"flags":{"force":true}}}}

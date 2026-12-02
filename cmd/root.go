@@ -197,6 +197,12 @@ func applyOutputFormat() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() { //nolint:gocyclo
+	// MCP workers load their own profiles. Discovery must not read credentials.
+	if isNonCredentialCmd("mcp") {
+		ignoreClientBuild = true
+		return
+	}
+
 	// Bind meta-config env vars to flags; CLI flags take precedence.
 	metaEnvFlags := map[string]string{
 		"EXOSCALE_CONFIG":  "config",

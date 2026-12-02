@@ -43,6 +43,11 @@ func TestAPIKMSLocal(t *testing.T) {
 	runAPITestSuite(t, "scenarios/with-api/kms")
 }
 
+func TestAPIMCPLocal(t *testing.T) {
+	loadLocalCreds(t)
+	runAPITestSuite(t, "scenarios/with-api/mcp")
+}
+
 func loadLocalCreds(t *testing.T) {
 	t.Helper()
 

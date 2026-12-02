@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- mcp: expose explicitly allowed CLI commands as local MCP tools with `exo mcp serve` (#980)
+
 ## 1.106.0
 
 ### Features

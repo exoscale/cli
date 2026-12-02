@@ -1,0 +1,48 @@
+# MCP discovery and validation must not need a configured account.
+exec exo mcp serve --help
+stdout 'allow-command'
+stdout 'call-timeout'
+
+! exec exo mcp serve
+stderr 'at least one --allow-command is required'
+! exec exo mcp serve --allow-command 'compute instance'
+stderr 'runnable leaf command'
+! exec exo mcp serve --allow-command 'compute instance ls'
+stderr 'aliases are not accepted'
+! exec exo mcp serve --allow-command 'config show'
+stderr 'not config or mcp'
+! exec exo mcp serve --allow-command version --call-timeout 0s
+stderr 'positive duration'
+! exec exo mcp serve extra --allow-command version
+stderr 'unexpected arguments'
+
+# Real stdio handshake, tool discovery, execution and a denied mutation.
+stdin requests.jsonl
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command version
+stdout '"name":"exoscale-cli"'
+stdout '"name":"exo_version"'
+stdout '"result":"exo '
+! stderr .
+
+stdin denied.jsonl
+! exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --allow-command version
+stdout 'unknown tool'
+
+# Even an unreadable profile must not prevent tool discovery.
+stdin discover.jsonl
+exec go run $CLI_ROOT/tests/e2e/testdata/mcpclient.go --config missing.toml --allow-command 'compute instance create' --allow-command 'compute instance list' --allow-command 'compute instance update' --allow-command 'compute instance delete'
+stdout 'exo_compute_instance_create'
+stdout 'exo_compute_instance_list'
+stdout 'exo_compute_instance_update'
+stdout 'exo_compute_instance_delete'
+stdout '"prefixItems":'
+stdout '"title":"NAME"'
+! stderr .
+
+-- requests.jsonl --
+{"method":"tools/list","params":{}}
+{"method":"tools/call","params":{"name":"exo_version","arguments":{}}}
+-- denied.jsonl --
+{"method":"tools/call","params":{"name":"exo_compute_instance_delete","arguments":{}}}
+-- discover.jsonl --
+{"method":"tools/list","params":{}}

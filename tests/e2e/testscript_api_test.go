@@ -59,6 +59,10 @@ func TestScriptsAPIKMS(t *testing.T) {
 	runAPITestSuite(t, "scenarios/with-api/kms")
 }
 
+func TestScriptsAPIMCP(t *testing.T) {
+	runAPITestSuite(t, "scenarios/with-api/mcp")
+}
+
 // conditionEnv lists the variables each scenario condition needs. Scenarios
 // guarded by a condition are skipped unless all its variables are set.
 var conditionEnv = map[string][]string{
@@ -141,6 +145,7 @@ func runAPITestSuite(t *testing.T, dir string) {
 // Credentials are passed via env vars (EXOSCALE_API_KEY / EXOSCALE_API_SECRET)
 // so the CLI can run during API tests without writing secrets to disk.
 func setupAPITestEnv(e *testscript.Env, suite *APITestSuite) error {
+	e.Setenv("CLI_ROOT", cliRoot)
 	// Isolate HOME so no real config file is accidentally read.
 	e.Setenv("XDG_CONFIG_HOME", e.WorkDir+"/.config")
 	e.Setenv("HOME", e.WorkDir)

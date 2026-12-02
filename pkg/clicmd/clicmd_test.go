@@ -99,9 +99,13 @@ func Test_cliCommandUse(t *testing.T) {
 
 	expected := "test REQUIRED-ARG [OPTION]..."
 
-	actual, err := cliCommandUse(cmd)
+	actual, arguments, err := cliCommandUse(cmd)
 	require.NoError(t, err)
 	require.Equal(t, expected, actual)
+	require.Equal(t, []PositionalArgument{
+		{Label: "REQUIRED-ARG", Required: true},
+		{Label: "OPTION", Variadic: true},
+	}, arguments)
 }
 
 func Test_cliCommandDefaultPreRun(t *testing.T) {
@@ -339,9 +343,38 @@ func Test_cliCommandFlagSet_pflagValue(t *testing.T) {
 }
 
 func Test_cliCommandUse_pflagValue(t *testing.T) {
-	actual, err := cliCommandUse(&testValueCLICmd{})
+	actual, arguments, err := cliCommandUse(&testValueCLICmd{})
 	require.NoError(t, err)
 	require.Equal(t, "test-value REQUIRED-VALUE [OPTIONAL]", actual)
+	require.Equal(t, []PositionalArgument{
+		{Label: "REQUIRED-VALUE", Required: true},
+		{Label: "OPTIONAL"},
+	}, arguments)
+}
+
+func TestPositionalArguments(t *testing.T) {
+	root := &cobra.Command{Use: "exo"}
+	require.NoError(t, RegisterCLICommand(root, &testCLICmd{}))
+	arguments, err := PositionalArguments(root.Commands()[0])
+	require.NoError(t, err)
+	require.Equal(t, []PositionalArgument{
+		{Label: "REQUIRED-ARG", Required: true},
+		{Label: "OPTION", Variadic: true},
+	}, arguments)
+
+	require.NoError(t, RegisterCLICommand(root, &testDeprecatedCLICmd{}))
+	arguments, err = PositionalArguments(root.Commands()[0])
+	require.NoError(t, err)
+	require.NotNil(t, arguments)
+	require.Empty(t, arguments)
+
+	legacy := &cobra.Command{Use: "legacy"}
+	arguments, err = PositionalArguments(legacy)
+	require.NoError(t, err)
+	require.Nil(t, arguments)
+	legacy.Annotations = map[string]string{positionalArgumentsAnnotation: "invalid JSON"}
+	_, err = PositionalArguments(legacy)
+	require.ErrorContains(t, err, "invalid positional argument metadata")
 }
 
 func Test_cliCommandDefaultPreRun_pflagValue(t *testing.T) {
