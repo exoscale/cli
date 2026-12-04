@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- remove the `exo integrations` command and its Fig completion spec subcommand. Use `exo completion` for shell completions. (#984)
+
 ### Features
 
 - compute: add `exo compute security-group update` command (#981)

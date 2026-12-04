@@ -93,16 +93,6 @@ The `exo` CLI contains documentation for all of its commands, you can explore th
 Additional information and tutorials are available [on Exoscale's community website][communitydoc].
 
 
-## Integrations
-
-### Fig
-
-When using [Fig](https://fig.io) you can run this command to output Fig completion spec:
-
-```
-exo integrations generate-fig-spec
-```
-
 ## External contributions
 
 - [setup-exoscale](https://github.com/marketplace/actions/setup-exoscale) GitHub action
