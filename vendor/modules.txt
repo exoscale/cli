@@ -413,9 +413,6 @@ github.com/vbauerster/mpb/v4
 github.com/vbauerster/mpb/v4/cwriter
 github.com/vbauerster/mpb/v4/decor
 github.com/vbauerster/mpb/v4/internal
-# github.com/withfig/autocomplete-tools/integrations/cobra v1.2.1
-## explicit; go 1.17
-github.com/withfig/autocomplete-tools/integrations/cobra
 # github.com/xeipuuv/gojsonpointer v0.0.0-20180127040702-4e3ac2762d5f
 ## explicit
 github.com/xeipuuv/gojsonpointer
