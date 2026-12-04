@@ -1,4 +1,4 @@
-[![Actions Status](https://github.com/exoscale/cli/workflows/CI/badge.svg?branch=master)](https://github.com/exoscale/cli/actions?query=workflow%3ACI+branch%3Amaster)
+[![Actions Status](https://github.com/exoscale/cli/actions/workflows/main.yml/badge.svg)](https://github.com/exoscale/cli/actions/workflows/main.yml)
 
 # Exoscale CLI
 
