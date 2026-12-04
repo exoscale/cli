@@ -93,6 +93,11 @@ The `exo` CLI contains documentation for all of its commands, you can explore th
 Additional information and tutorials are available [on Exoscale's community website][communitydoc].
 
 
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](/CONTRIBUTING.md) before opening a pull request.
+
+
 ## External contributions
 
 - [setup-exoscale](https://github.com/marketplace/actions/setup-exoscale) GitHub action
