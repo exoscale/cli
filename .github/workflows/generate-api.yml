@@ -35,3 +35,5 @@ jobs:
           branch: generate-exo-api
           base: master
           delete-branch: true
+          author: "Exoscale <operation+build@exoscale.net>"
+          committer: "Exoscale <operation+build@exoscale.net>"
