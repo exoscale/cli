@@ -27,7 +27,8 @@ End-to-end behaviour is covered by [txtar](https://pkg.go.dev/golang.org/x/tools
 
 Every user-facing change must have one or more corresponding changes in a txtar scenario. If you don't have credentials to run `with-api` tests against real Exoscale infrastructure, mention it in the pull request and a maintainer will run them for you.
 
-Don't mock the Exoscale API. If logic that needs testing sits behind an API call, move it into a plain function and unit test that instead.
+Mocks and small local HTTP fakes are fine for testing CLI behaviour, including API call orchestration, error handling and cancellation.
+End-to-end and acceptance tests that validate integration with Exoscale services must use the real API.
 
 
 ## Commit hygiene
