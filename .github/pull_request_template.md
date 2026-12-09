@@ -1,19 +1,17 @@
 # Description
 <!--
-* Prefix: the title with the component name being changed. Add a short and self describing sentence to ease the review
-* Please add a few lines providing context and describing the change
-* Please self comment changes whenever applicable to help with the review process
-* Please keep the checklist as part of the PR. Tick what applies to this change.
+* Please read and adhere to the guidelines in CONTRIBUTING.md.
+* Add a few lines providing context and describing the change.
+* Self comment changes whenever applicable to help with the review process.
 -->
 
 ## Checklist
 (For exoscale contributors)
 
-* [ ] Changelog updated (under *Unreleased* block, and add the Pull Request #number for each bit you add to the `CHANGELOG.md`)
-* [ ] Testing
+* [ ] Changelog updated
 
 ## Testing
 
 <!--
-Describe the tests you did
+Describe any manual tests you did
 -->
