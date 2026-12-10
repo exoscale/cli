@@ -6,6 +6,7 @@
 
 - remove the `exo integrations` command and its Fig completion spec subcommand. Use `exo completion` for shell completions. (#984)
 - storage: `exo storage purge` also aborts the incomplete multipart uploads under the purged prefix, deleting their uploaded parts, as the Portal's purge does (#XXX)
+- storage: `exo storage purge` with a path that doesn't end with `/` purges the object with that exact key only. It used to purge every key starting with the path: `sos://my-bucket/a.txt` also purged `a.txt.bak`, `sos://my-bucket/dir` also purged `dir/` and `dir2/`. Add the trailing slash to purge a folder (`sos://my-bucket/dir/`) (#XXX)
 
 ### Features
 

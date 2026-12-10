@@ -31,8 +31,12 @@ func (c *storagePurgeCmd) CmdLong() string {
 	return `This command purges objects and object versions stored in a bucket,
 and aborts the incomplete multipart uploads, deleting their uploaded parts.
 
+A path ending with "/" purges everything under it, any other path purges the
+object with that exact key only:
+
     exo storage purge sos://my-bucket/
     exo storage purge sos://my-bucket/some-prefix/
+    exo storage purge sos://my-bucket/some-prefix/some-object
 `
 }
 

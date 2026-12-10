@@ -33,15 +33,29 @@ import (
 	"github.com/exoscale/cli/utils"
 )
 
-func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string) (<-chan types.DeletedObject, <-chan error) {
+// purgeTargets reports whether purging target deletes key. An empty target
+// (the bucket root) or one ending with "/" covers every key starting with it,
+// any other target covers the key equal to it only: purging "a.txt" must not
+// purge "a.txt.bak".
+func purgeTargets(target, key string) bool {
+	if target == "" || strings.HasSuffix(target, "/") {
+		return strings.HasPrefix(key, target)
+	}
+
+	return key == target
+}
+
+// DeleteObjectVersions deletes every version and delete marker of the objects
+// covered by target (see purgeTargets).
+func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string) (<-chan types.DeletedObject, <-chan error) {
 	deletedChan := make(chan types.DeletedObject)
 	errChan := make(chan error)
 
 	// The "/" value can be used at command-level to mean that we want to
 	// list from the root of the bucket, but the actual bucket root is an
 	// empty prefix.
-	if prefix == "/" {
-		prefix = ""
+	if target == "/" {
+		target = ""
 	}
 
 	go func() {
@@ -54,7 +68,7 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string
 			input := &s3.ListObjectVersionsInput{
 				Bucket:  &bucket,
 				MaxKeys: aws.Int32(batchSize),
-				Prefix:  &prefix,
+				Prefix:  &target,
 			}
 			if keyMarker != "" {
 				input.KeyMarker = &keyMarker
@@ -73,16 +87,34 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string
 			}
 			objects := make([]types.ObjectIdentifier, 0, len(list.Versions))
 			for _, element := range list.Versions {
+				if !purgeTargets(target, aws.ToString(element.Key)) {
+					continue
+				}
 				objects = append(objects, types.ObjectIdentifier{
 					Key:       element.Key,
 					VersionId: element.VersionId,
 				})
 			}
 			for _, element := range list.DeleteMarkers {
+				if !purgeTargets(target, aws.ToString(element.Key)) {
+					continue
+				}
 				objects = append(objects, types.ObjectIdentifier{
 					Key:       element.Key,
 					VersionId: element.VersionId,
 				})
+			}
+
+			// Every key of this page is outside the target, e.g. "a.txt.bak"
+			// listed for "a.txt": go to the next page, there is nothing to
+			// delete and DeleteObjects rejects an empty list.
+			if len(objects) == 0 {
+				if !aws.ToBool(list.IsTruncated) {
+					return
+				}
+				keyMarker = aws.ToString(list.NextKeyMarker)
+				versionIDMarker = aws.ToString(list.NextVersionIdMarker)
+				continue
 			}
 
 			deleteResult, err := c.S3Client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
@@ -123,20 +155,20 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string
 	return deletedChan, errChan
 }
 
-// AbortMultipartUploads aborts every incomplete multipart upload whose key
-// starts with prefix, which deletes the parts already stored for them. It
-// returns the uploads aborted before any error.
-func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, prefix string) ([]types.MultipartUpload, error) {
+// AbortMultipartUploads aborts every incomplete multipart upload of the
+// objects covered by target (see purgeTargets), which deletes the parts already
+// stored for them. It returns the uploads aborted before any error.
+func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string) ([]types.MultipartUpload, error) {
 	// The "/" value can be used at command-level to mean the root of the
 	// bucket, which is an empty prefix.
-	if prefix == "/" {
-		prefix = ""
+	if target == "/" {
+		target = ""
 	}
 
 	var aborted []types.MultipartUpload
 	pages := s3.NewListMultipartUploadsPaginator(c.S3Client, &s3.ListMultipartUploadsInput{
 		Bucket: aws.String(bucket),
-		Prefix: aws.String(prefix),
+		Prefix: aws.String(target),
 	})
 	for pages.HasMorePages() {
 		page, err := pages.NextPage(ctx)
@@ -145,6 +177,9 @@ func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, prefix strin
 		}
 
 		for _, upload := range page.Uploads {
+			if !purgeTargets(target, aws.ToString(upload.Key)) {
+				continue
+			}
 			if _, err := c.S3Client.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{
 				Bucket:   aws.String(bucket),
 				Key:      upload.Key,
