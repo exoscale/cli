@@ -745,7 +745,7 @@ func TestDeleteObjectVersions_HappyPath(t *testing.T) {
 		},
 	}
 
-	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, "/"))
+	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, ""))
 	assert.Empty(t, errs)
 	assert.Len(t, deleted, 2)
 	assert.Equal(t, 1, listCalls, "should list once: the only page is not truncated")
@@ -783,7 +783,7 @@ func TestDeleteObjectVersions_ComplianceLock(t *testing.T) {
 		},
 	}
 
-	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, "/"))
+	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, ""))
 	assert.Empty(t, deleted)
 	assert.Len(t, errs, 1)
 	assert.Contains(t, errs[0].Error(), "ObjectLocked")
@@ -835,7 +835,7 @@ func TestDeleteObjectVersions_Pagination(t *testing.T) {
 		},
 	}
 
-	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, "/"))
+	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, ""))
 	assert.Empty(t, errs)
 	assert.Len(t, deleted, 2, "both pages should be processed")
 	assert.Equal(t, 2, listCalls, "should call list twice: page1, page2")

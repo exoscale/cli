@@ -1,3 +1,4 @@
+// AI-modified by claude-opus-5-5 - not reviewed yet
 package storage
 
 import (
@@ -68,16 +69,8 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 	// A path that doesn't end with "/" targets a single object.
 	isObject := prefix != "" && !strings.HasSuffix(prefix, "/")
 
-	// Special case: the caller wants to target objects at the root of the
-	// bucket, in this case the prefix is empty so we set it to a symbolic
-	// value that shall be removed later on.
-	if prefix == "" {
-		prefix = "/"
-	}
-
 	if !c.Force {
-		if !utils.AskQuestion(exocmd.GContext, fmt.Sprintf("Are you sure you want to delete %s%s/%s?",
-			sos.BucketPrefix, bucket, prefix)) {
+		if !utils.AskQuestion(exocmd.GContext, fmt.Sprintf("Are you sure you want to delete %s?", target)) {
 			return nil
 		}
 	}

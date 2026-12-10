@@ -51,13 +51,6 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 	deletedChan := make(chan types.DeletedObject)
 	errChan := make(chan error)
 
-	// The "/" value can be used at command-level to mean that we want to
-	// list from the root of the bucket, but the actual bucket root is an
-	// empty prefix.
-	if target == "/" {
-		target = ""
-	}
-
 	go func() {
 		defer close(deletedChan)
 		defer close(errChan)
@@ -147,12 +140,6 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 // objects covered by target (see purgeTargets), which deletes the parts already
 // stored for them. It returns the uploads aborted before any error.
 func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string) ([]types.MultipartUpload, error) {
-	// The "/" value can be used at command-level to mean the root of the
-	// bucket, which is an empty prefix.
-	if target == "/" {
-		target = ""
-	}
-
 	var aborted []types.MultipartUpload
 	pages := s3.NewListMultipartUploadsPaginator(c.S3Client, &s3.ListMultipartUploadsInput{
 		Bucket: aws.String(bucket),

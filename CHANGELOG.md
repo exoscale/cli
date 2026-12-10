@@ -8,7 +8,12 @@
 - storage: `exo storage purge` also aborts the incomplete multipart uploads under the purged prefix, deleting their uploaded parts, as the Portal's purge does (#XXX)
 - storage: `exo storage purge` with a path that doesn't end with `/` purges the object with that exact key only. It used to purge every key starting with the path: `sos://my-bucket/a.txt` also purged `a.txt.bak`, `sos://my-bucket/dir` also purged `dir/` and `dir2/`. Add the trailing slash to purge a folder (`sos://my-bucket/dir/`) (#XXX)
 - storage: `exo storage purge` prints its errors on stderr instead of stdout, doesn't print `Purge completed` after an error, and exits with code 1. It no longer stops at the first batch of 1000 versions it can't delete (e.g. locked), and no longer reports the same error twice (#XXX)
+
+### Improvements
 - storage: `exo storage purge` prints a warning on stderr when nothing matched the path. For a path without a trailing slash, it suggests the folder path ending with `/` (#XXX)
+
+### Bug fixes
+- storage: the `exo storage purge` confirmation prompt for a whole bucket shows `sos://my-bucket/` instead of `sos://my-bucket//` (#XXX)
 
 ### Features
 
