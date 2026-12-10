@@ -726,10 +726,6 @@ func TestDeleteObjectVersions_HappyPath(t *testing.T) {
 		S3Client: &MockS3API{
 			mockListObjectVersions: func(_ context.Context, params *s3.ListObjectVersionsInput, _ ...func(*s3.Options)) (*s3.ListObjectVersionsOutput, error) {
 				listCalls++
-				if listCalls > 1 {
-					// Second call: nothing left.
-					return &s3.ListObjectVersionsOutput{}, nil
-				}
 				return &s3.ListObjectVersionsOutput{
 					IsTruncated: aws.Bool(false),
 					Versions: []types.ObjectVersion{
@@ -752,7 +748,7 @@ func TestDeleteObjectVersions_HappyPath(t *testing.T) {
 	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, "/"))
 	assert.Empty(t, errs)
 	assert.Len(t, deleted, 2)
-	assert.Equal(t, 2, listCalls, "should list twice: once for the batch, once to confirm empty")
+	assert.Equal(t, 1, listCalls, "should list once: the only page is not truncated")
 }
 
 func TestDeleteObjectVersions_ComplianceLock(t *testing.T) {
@@ -792,8 +788,8 @@ func TestDeleteObjectVersions_ComplianceLock(t *testing.T) {
 	assert.Len(t, errs, 1)
 	assert.Contains(t, errs[0].Error(), "ObjectLocked")
 	assert.Contains(t, errs[0].Error(), "locked-obj")
-	assert.Equal(t, 1, listCalls, "should stop after first failed batch")
-	assert.Equal(t, 1, deleteCalls, "should stop after first failed batch")
+	assert.Equal(t, 1, listCalls, "should not list the locked version again")
+	assert.Equal(t, 1, deleteCalls, "should not retry the locked version")
 }
 
 func TestDeleteObjectVersions_Pagination(t *testing.T) {
@@ -842,5 +838,5 @@ func TestDeleteObjectVersions_Pagination(t *testing.T) {
 	deleted, errs := drainDeleteObjectVersions(client.DeleteObjectVersions(context.Background(), bucket, "/"))
 	assert.Empty(t, errs)
 	assert.Len(t, deleted, 2, "both pages should be processed")
-	assert.Equal(t, 3, listCalls, "should call list three times: page1, page2, confirm empty")
+	assert.Equal(t, 2, listCalls, "should call list twice: page1, page2")
 }

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/spf13/cobra"
@@ -84,6 +85,10 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("unable to initialize storage client: %w", err)
 	}
 
+	// Each error is printed as it comes, the purge goes on with the rest and
+	// fails at the end.
+	var failures int
+
 	deletedChan, errChan := storage.DeleteObjectVersions(exocmd.GContext, bucket, prefix)
 
 	for deletedChan != nil || errChan != nil {
@@ -93,7 +98,8 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 				errChan = nil
 				continue
 			}
-			fmt.Printf("Error: %v\n", err)
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			failures++
 		case deletedElt, ok := <-deletedChan:
 			if !ok {
 				deletedChan = nil
@@ -107,12 +113,17 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 
 	aborted, err := storage.AbortMultipartUploads(exocmd.GContext, bucket, prefix)
 	if err != nil {
-		fmt.Printf("Error: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		failures++
 	}
 	if c.Verbose {
 		for _, upload := range aborted {
 			fmt.Println("aborted multipart upload:", aws.ToString(upload.Key))
 		}
+	}
+
+	if failures > 0 {
+		return fmt.Errorf("purge incomplete: %d error(s)", failures)
 	}
 
 	fmt.Println("Purge completed")

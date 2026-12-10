@@ -82,10 +82,8 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 				errChan <- err
 				return
 			}
-			if len(list.Versions) == 0 && len(list.DeleteMarkers) == 0 {
-				return
-			}
-			objects := make([]types.ObjectIdentifier, 0, len(list.Versions))
+
+			objects := make([]types.ObjectIdentifier, 0, len(list.Versions)+len(list.DeleteMarkers))
 			for _, element := range list.Versions {
 				if !purgeTargets(target, aws.ToString(element.Key)) {
 					continue
@@ -105,50 +103,40 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 				})
 			}
 
-			// Every key of this page is outside the target, e.g. "a.txt.bak"
-			// listed for "a.txt": go to the next page, there is nothing to
-			// delete and DeleteObjects rejects an empty list.
-			if len(objects) == 0 {
-				if !aws.ToBool(list.IsTruncated) {
+			// A page can hold nothing to delete, e.g. only "a.txt.bak" listed
+			// for "a.txt": DeleteObjects rejects an empty list, skip the call.
+			if len(objects) > 0 {
+				deleteResult, err := c.S3Client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+					Bucket: &bucket,
+					Delete: &types.Delete{Objects: objects},
+				})
+				if err != nil {
+					errChan <- err
 					return
 				}
-				keyMarker = aws.ToString(list.NextKeyMarker)
-				versionIDMarker = aws.ToString(list.NextVersionIdMarker)
-				continue
+				for _, deleted := range deleteResult.Deleted {
+					deletedChan <- deleted
+				}
+				// The versions that couldn't be deleted (e.g. locked) are
+				// reported, and the purge goes on with the next page.
+				for _, derror := range deleteResult.Errors {
+					errChan <- fmt.Errorf("failed to delete %s (version %s): %s (%s)",
+						aws.ToString(derror.Key),
+						aws.ToString(derror.VersionId),
+						aws.ToString(derror.Message),
+						aws.ToString(derror.Code),
+					)
+				}
 			}
 
-			deleteResult, err := c.S3Client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
-				Bucket: &bucket,
-				Delete: &types.Delete{Objects: objects},
-			})
-			if err != nil {
-				errChan <- err
+			// One pass over the pages: the markers point after the last
+			// version listed, whether it was deleted or not, so a version
+			// that couldn't be deleted is neither retried nor reported twice.
+			if !aws.ToBool(list.IsTruncated) {
 				return
 			}
-			for _, deleted := range deleteResult.Deleted {
-				deletedChan <- deleted
-			}
-			for _, derror := range deleteResult.Errors {
-				errChan <- fmt.Errorf("failed to delete %s (version %s): %s (%s)",
-					aws.ToString(derror.Key),
-					aws.ToString(derror.VersionId),
-					aws.ToString(derror.Message),
-					aws.ToString(derror.Code),
-				)
-			}
-
-			// No progress means all objects are protected; stop to avoid looping forever.
-			if len(deleteResult.Deleted) == 0 {
-				return
-			}
-
-			if aws.ToBool(list.IsTruncated) {
-				keyMarker = aws.ToString(list.NextKeyMarker)
-				versionIDMarker = aws.ToString(list.NextVersionIdMarker)
-			} else {
-				keyMarker = ""
-				versionIDMarker = ""
-			}
+			keyMarker = aws.ToString(list.NextKeyMarker)
+			versionIDMarker = aws.ToString(list.NextVersionIdMarker)
 		}
 	}()
 

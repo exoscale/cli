@@ -86,6 +86,12 @@ exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 sos-multipart list sto-pu-$TEST_RUN_ID
 ! stdout .
 
+# A missing bucket: the purge fails before listing anything, on stderr, and
+# doesn't claim to be completed
+! exec exo storage purge -f sos://sto-pu-missing-$TEST_RUN_ID/
+stderr '^error: unable to initialize storage client: .*bucket not found'
+! stdout 'Purge completed'
+
 -- v1.txt --
 version 1
 -- v2.txt --
