@@ -1,8 +1,9 @@
-# exo storage purge: deletes every version of the objects under a prefix
+# exo storage purge: deletes every version of the objects under a prefix and
+# aborts the incomplete multipart uploads under it
 
-# Setup: versioned bucket, two versions of obj.txt, one object under dir/
-# and one under dir2/. Deferred commands run in reverse order: purge first,
-# so that rb can delete the bucket.
+# Setup: versioned bucket, two versions of obj.txt, one object and one
+# incomplete multipart upload under dir/, the same under dir2/. Deferred
+# commands run in reverse order: purge first, so that rb can delete the bucket.
 exec exo --zone $TEST_ZONE --output-format json storage mb sos://sto-pu-$TEST_RUN_ID
 defer exo storage rb -f sos://sto-pu-$TEST_RUN_ID
 defer exo storage purge -f sos://sto-pu-$TEST_RUN_ID/
@@ -11,9 +12,14 @@ exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/obj.txt
 exec exo storage upload v2.txt sos://sto-pu-$TEST_RUN_ID/obj.txt
 exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/dir/a.txt
 exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/dir2/b.txt
+sos-multipart create sto-pu-$TEST_RUN_ID dir/pending.bin
+sos-multipart create sto-pu-$TEST_RUN_ID dir2/pending.bin
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 stdout 'obj.txt .* v1'
 stdout 'obj.txt .* v0'
+sos-multipart list sto-pu-$TEST_RUN_ID
+stdout '^dir/pending.bin$'
+stdout '^dir2/pending.bin$'
 
 # Answering no to the confirmation prompt keeps everything
 stdin no.txt
@@ -22,23 +28,33 @@ stdout 'Are you sure you want to delete sos://sto-pu-'$TEST_RUN_ID'/dir/\?'
 ! stdout 'Purge completed'
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 stdout 'dir/a.txt'
+sos-multipart list sto-pu-$TEST_RUN_ID
+stdout '^dir/pending.bin$'
 
 # Purge a prefix, verbose: only dir/ is purged, not dir2/
 exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/dir/
 stdout '^deleted: dir/a.txt$'
+stdout '^aborted multipart upload: dir/pending.bin$'
 ! stdout 'dir2'
 stdout 'Purge completed'
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 ! stdout 'dir/a.txt'
 stdout 'dir2/b.txt'
 stdout 'obj.txt'
+sos-multipart list sto-pu-$TEST_RUN_ID
+! stdout '^dir/pending.bin$'
+stdout '^dir2/pending.bin$'
 
-# Purge the whole bucket, bare bucket name, long flags: all versions are gone
+# Purge the whole bucket, bare bucket name, long flags: all versions and
+# uploads are gone
 exec exo storage purge --force --verbose sto-pu-$TEST_RUN_ID
 stdout '^deleted: obj.txt$'
 stdout '^deleted: dir2/b.txt$'
+stdout '^aborted multipart upload: dir2/pending.bin$'
 stdout 'Purge completed'
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+! stdout .
+sos-multipart list sto-pu-$TEST_RUN_ID
 ! stdout .
 
 -- v1.txt --

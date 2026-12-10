@@ -117,6 +117,7 @@ func runAPITestSuite(t *testing.T, dir string) {
 			"wait-instance-state": cmdWaitInstanceState,
 			"wait-dbaas-state":    cmdWaitDBAASState,
 			"wait-dbaas-backup":   cmdWaitDBAASBackup,
+			"sos-multipart":       cmdSOSMultipart,
 		},
 		Setup: func(e *testscript.Env) error {
 			return setupAPITestEnv(e, suite)

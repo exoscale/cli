@@ -20,13 +20,16 @@ type storagePurgeCmd struct {
 	Target string `cli-arg:"#" cli-usage:"sos://BUCKET/[OBJECT|PREFIX/]"`
 
 	Force   bool `cli-short:"f" cli-usage:"attempt to perform the operation without prompting for confirmation"`
-	Verbose bool `cli-short:"v" cli-usage:"output deleted objects"`
+	Verbose bool `cli-short:"v" cli-usage:"output deleted objects and aborted multipart uploads"`
 }
 
 func (c *storagePurgeCmd) CmdAliases() []string { return nil }
-func (c *storagePurgeCmd) CmdShort() string     { return "Purge objects and their versions" }
+func (c *storagePurgeCmd) CmdShort() string {
+	return "Purge objects, their versions and incomplete multipart uploads"
+}
 func (c *storagePurgeCmd) CmdLong() string {
-	return `This command purges objects and object versions stored in a bucket.
+	return `This command purges objects and object versions stored in a bucket,
+and aborts the incomplete multipart uploads, deleting their uploaded parts.
 
     exo storage purge sos://my-bucket/
     exo storage purge sos://my-bucket/some-prefix/
@@ -97,6 +100,17 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 			}
 		}
 	}
+
+	aborted, err := storage.AbortMultipartUploads(exocmd.GContext, bucket, prefix)
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+	}
+	if c.Verbose {
+		for _, upload := range aborted {
+			fmt.Println("aborted multipart upload:", aws.ToString(upload.Key))
+		}
+	}
+
 	fmt.Println("Purge completed")
 	return nil
 }

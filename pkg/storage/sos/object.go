@@ -123,6 +123,42 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string
 	return deletedChan, errChan
 }
 
+// AbortMultipartUploads aborts every incomplete multipart upload whose key
+// starts with prefix, which deletes the parts already stored for them. It
+// returns the uploads aborted before any error.
+func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, prefix string) ([]types.MultipartUpload, error) {
+	// The "/" value can be used at command-level to mean the root of the
+	// bucket, which is an empty prefix.
+	if prefix == "/" {
+		prefix = ""
+	}
+
+	var aborted []types.MultipartUpload
+	pages := s3.NewListMultipartUploadsPaginator(c.S3Client, &s3.ListMultipartUploadsInput{
+		Bucket: aws.String(bucket),
+		Prefix: aws.String(prefix),
+	})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return aborted, fmt.Errorf("error listing multipart uploads: %w", err)
+		}
+
+		for _, upload := range page.Uploads {
+			if _, err := c.S3Client.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{
+				Bucket:   aws.String(bucket),
+				Key:      upload.Key,
+				UploadId: upload.UploadId,
+			}); err != nil {
+				return aborted, fmt.Errorf("error aborting multipart upload of %s: %w", aws.ToString(upload.Key), err)
+			}
+			aborted = append(aborted, upload)
+		}
+	}
+
+	return aborted, nil
+}
+
 func (c *Client) DeleteObjects(ctx context.Context, bucket, prefix string, recursive bool) ([]types.DeletedObject, error) {
 	deleteList := make([]types.ObjectIdentifier, 0)
 	err := c.ForEachObject(ctx, bucket, prefix, recursive, func(o *types.Object) error {

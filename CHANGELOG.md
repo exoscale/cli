@@ -5,6 +5,7 @@
 ### Breaking changes
 
 - remove the `exo integrations` command and its Fig completion spec subcommand. Use `exo completion` for shell completions. (#984)
+- storage: `exo storage purge` also aborts the incomplete multipart uploads under the purged prefix, deleting their uploaded parts, as the Portal's purge does (#XXX)
 
 ### Features
 
