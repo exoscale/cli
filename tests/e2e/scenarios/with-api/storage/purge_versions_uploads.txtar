@@ -42,6 +42,7 @@ stdout '^deleted: dir/a.txt$'
 stdout '^aborted multipart upload: dir/pending.bin$'
 ! stdout 'dir2'
 stdout 'Purge completed'
+! stderr 'warning'
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 ! stdout 'dir/a.txt'
 stdout 'dir2/b.txt'
@@ -63,11 +64,14 @@ sos-multipart list sto-pu-$TEST_RUN_ID
 stdout '^obj.txt.bak$'
 
 # Purge a folder without its trailing slash: it is an object path, and no
-# object has the key dir2, so nothing is purged
+# object has the key dir2, so nothing is purged and a warning points to the
+# folder path
 exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/dir2
 ! stdout 'deleted'
 ! stdout 'aborted'
 stdout 'Purge completed'
+stderr '^warning: no object or incomplete multipart upload with the key "dir2", nothing purged'
+stderr 'end the path with "/": sos://sto-pu-'$TEST_RUN_ID'/dir2/$'
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 stdout 'dir2/b.txt'
 sos-multipart list sto-pu-$TEST_RUN_ID
@@ -85,6 +89,11 @@ exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
 ! stdout .
 sos-multipart list sto-pu-$TEST_RUN_ID
 ! stdout .
+
+# Purge the empty bucket: nothing to purge, a warning says so
+exec exo storage purge -f sos://sto-pu-$TEST_RUN_ID/
+stdout 'Purge completed'
+stderr '^warning: nothing to purge under sos://sto-pu-'$TEST_RUN_ID'/$'
 
 # A missing bucket: the purge fails before listing anything, on stderr, and
 # doesn't claim to be completed

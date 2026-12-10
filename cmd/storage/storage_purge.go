@@ -3,6 +3,7 @@ package storage
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/spf13/cobra"
@@ -62,6 +63,10 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	// The target as an sos:// URL, even when given as a bare bucket name.
+	target := sos.BucketPrefix + bucket + "/" + prefix
+	// A path that doesn't end with "/" targets a single object.
+	isObject := prefix != "" && !strings.HasSuffix(prefix, "/")
 
 	// Special case: the caller wants to target objects at the root of the
 	// bucket, in this case the prefix is empty so we set it to a symbolic
@@ -87,7 +92,7 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 
 	// Each error is printed as it comes, the purge goes on with the rest and
 	// fails at the end.
-	var failures int
+	var failures, deleted int
 
 	deletedChan, errChan := storage.DeleteObjectVersions(exocmd.GContext, bucket, prefix)
 
@@ -105,6 +110,7 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 				deletedChan = nil
 				continue
 			}
+			deleted++
 			if c.Verbose {
 				fmt.Println("deleted:", aws.ToString(deletedElt.Key))
 			}
@@ -124,6 +130,18 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 
 	if failures > 0 {
 		return fmt.Errorf("purge incomplete: %d error(s)", failures)
+	}
+
+	// Nothing matched: not an error, but likely a mistyped path, e.g. a folder
+	// given without its trailing slash, which targets a single object.
+	if deleted == 0 && len(aborted) == 0 {
+		if isObject {
+			fmt.Fprintf(os.Stderr,
+				"warning: no object or incomplete multipart upload with the key %q, nothing purged; to purge a folder, end the path with \"/\": %s/\n",
+				prefix, target)
+		} else {
+			fmt.Fprintf(os.Stderr, "warning: nothing to purge under %s\n", target)
+		}
 	}
 
 	fmt.Println("Purge completed")
