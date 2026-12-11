@@ -138,9 +138,13 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 
 // AbortMultipartUploads aborts every incomplete multipart upload of the
 // objects covered by target (see purgeTargets), which deletes the parts already
-// stored for them. It returns the uploads aborted before any error.
-func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string) ([]types.MultipartUpload, error) {
-	var aborted []types.MultipartUpload
+// stored for them. An upload that can't be aborted is reported in the errors
+// and the others are still aborted.
+func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string) ([]types.MultipartUpload, []error) {
+	var (
+		aborted []types.MultipartUpload
+		errs    []error
+	)
 	pages := s3.NewListMultipartUploadsPaginator(c.S3Client, &s3.ListMultipartUploadsInput{
 		Bucket: aws.String(bucket),
 		Prefix: aws.String(target),
@@ -148,7 +152,7 @@ func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target strin
 	for pages.HasMorePages() {
 		page, err := pages.NextPage(ctx)
 		if err != nil {
-			return aborted, fmt.Errorf("error listing multipart uploads: %w", err)
+			return aborted, append(errs, fmt.Errorf("error listing multipart uploads: %w", err))
 		}
 
 		for _, upload := range page.Uploads {
@@ -160,13 +164,19 @@ func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target strin
 				Key:      upload.Key,
 				UploadId: upload.UploadId,
 			}); err != nil {
-				return aborted, fmt.Errorf("error aborting multipart upload of %s: %w", aws.ToString(upload.Key), err)
+				// Completed or aborted since it was listed: it's gone already.
+				var apiErr smithy.APIError
+				if errors.As(err, &apiErr) && apiErr.ErrorCode() == "NoSuchUpload" {
+					continue
+				}
+				errs = append(errs, fmt.Errorf("error aborting multipart upload of %s: %w", aws.ToString(upload.Key), err))
+				continue
 			}
 			aborted = append(aborted, upload)
 		}
 	}
 
-	return aborted, nil
+	return aborted, errs
 }
 
 func (c *Client) DeleteObjects(ctx context.Context, bucket, prefix string, recursive bool) ([]types.DeletedObject, error) {

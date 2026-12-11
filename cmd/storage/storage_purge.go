@@ -110,8 +110,8 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 		}
 	}
 
-	aborted, err := storage.AbortMultipartUploads(exocmd.GContext, bucket, prefix)
-	if err != nil {
+	aborted, errs := storage.AbortMultipartUploads(exocmd.GContext, bucket, prefix)
+	for _, err := range errs {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		failures++
 	}
