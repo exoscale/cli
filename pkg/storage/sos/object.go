@@ -33,16 +33,23 @@ import (
 	"github.com/exoscale/cli/utils"
 )
 
-func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string) (<-chan types.DeletedObject, <-chan error) {
+// purgeTargets reports whether purging target deletes key. An empty target
+// (the bucket root) or one ending with "/" covers every key starting with it,
+// any other target covers the key equal to it only: purging "a.txt" must not
+// purge "a.txt.bak".
+func purgeTargets(target, key string) bool {
+	if target == "" || strings.HasSuffix(target, "/") {
+		return strings.HasPrefix(key, target)
+	}
+
+	return key == target
+}
+
+// DeleteObjectVersions deletes every version and delete marker of the objects
+// covered by target (see purgeTargets).
+func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string) (<-chan types.DeletedObject, <-chan error) {
 	deletedChan := make(chan types.DeletedObject)
 	errChan := make(chan error)
-
-	// The "/" value can be used at command-level to mean that we want to
-	// list from the root of the bucket, but the actual bucket root is an
-	// empty prefix.
-	if prefix == "/" {
-		prefix = ""
-	}
 
 	go func() {
 		defer close(deletedChan)
@@ -54,7 +61,7 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string
 			input := &s3.ListObjectVersionsInput{
 				Bucket:  &bucket,
 				MaxKeys: aws.Int32(batchSize),
-				Prefix:  &prefix,
+				Prefix:  &target,
 			}
 			if keyMarker != "" {
 				input.KeyMarker = &keyMarker
@@ -68,59 +75,108 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, prefix string
 				errChan <- err
 				return
 			}
-			if len(list.Versions) == 0 && len(list.DeleteMarkers) == 0 {
-				return
-			}
-			objects := make([]types.ObjectIdentifier, 0, len(list.Versions))
+
+			objects := make([]types.ObjectIdentifier, 0, len(list.Versions)+len(list.DeleteMarkers))
 			for _, element := range list.Versions {
+				if !purgeTargets(target, aws.ToString(element.Key)) {
+					continue
+				}
 				objects = append(objects, types.ObjectIdentifier{
 					Key:       element.Key,
 					VersionId: element.VersionId,
 				})
 			}
 			for _, element := range list.DeleteMarkers {
+				if !purgeTargets(target, aws.ToString(element.Key)) {
+					continue
+				}
 				objects = append(objects, types.ObjectIdentifier{
 					Key:       element.Key,
 					VersionId: element.VersionId,
 				})
 			}
 
-			deleteResult, err := c.S3Client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
-				Bucket: &bucket,
-				Delete: &types.Delete{Objects: objects},
-			})
-			if err != nil {
-				errChan <- err
-				return
-			}
-			for _, deleted := range deleteResult.Deleted {
-				deletedChan <- deleted
-			}
-			for _, derror := range deleteResult.Errors {
-				errChan <- fmt.Errorf("failed to delete %s (version %s): %s (%s)",
-					aws.ToString(derror.Key),
-					aws.ToString(derror.VersionId),
-					aws.ToString(derror.Message),
-					aws.ToString(derror.Code),
-				)
+			// A page can hold nothing to delete, e.g. only "a.txt.bak" listed
+			// for "a.txt": DeleteObjects rejects an empty list, skip the call.
+			if len(objects) > 0 {
+				deleteResult, err := c.S3Client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+					Bucket: &bucket,
+					Delete: &types.Delete{Objects: objects},
+				})
+				if err != nil {
+					errChan <- err
+					return
+				}
+				for _, deleted := range deleteResult.Deleted {
+					deletedChan <- deleted
+				}
+				// The versions that couldn't be deleted (e.g. locked) are
+				// reported, and the purge goes on with the next page.
+				for _, derror := range deleteResult.Errors {
+					errChan <- fmt.Errorf("failed to delete %s (version %s): %s (%s)",
+						aws.ToString(derror.Key),
+						aws.ToString(derror.VersionId),
+						aws.ToString(derror.Message),
+						aws.ToString(derror.Code),
+					)
+				}
 			}
 
-			// No progress means all objects are protected; stop to avoid looping forever.
-			if len(deleteResult.Deleted) == 0 {
+			// One pass over the pages: the markers point after the last
+			// version listed, whether it was deleted or not, so a version
+			// that couldn't be deleted is neither retried nor reported twice.
+			if !aws.ToBool(list.IsTruncated) {
 				return
 			}
-
-			if aws.ToBool(list.IsTruncated) {
-				keyMarker = aws.ToString(list.NextKeyMarker)
-				versionIDMarker = aws.ToString(list.NextVersionIdMarker)
-			} else {
-				keyMarker = ""
-				versionIDMarker = ""
-			}
+			keyMarker = aws.ToString(list.NextKeyMarker)
+			versionIDMarker = aws.ToString(list.NextVersionIdMarker)
 		}
 	}()
 
 	return deletedChan, errChan
+}
+
+// AbortMultipartUploads aborts every incomplete multipart upload of the
+// objects covered by target (see purgeTargets), which deletes the parts already
+// stored for them. An upload that can't be aborted is reported in the errors
+// and the others are still aborted.
+func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string) ([]types.MultipartUpload, []error) {
+	var (
+		aborted []types.MultipartUpload
+		errs    []error
+	)
+	pages := s3.NewListMultipartUploadsPaginator(c.S3Client, &s3.ListMultipartUploadsInput{
+		Bucket: aws.String(bucket),
+		Prefix: aws.String(target),
+	})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return aborted, append(errs, fmt.Errorf("error listing multipart uploads: %w", err))
+		}
+
+		for _, upload := range page.Uploads {
+			if !purgeTargets(target, aws.ToString(upload.Key)) {
+				continue
+			}
+			if _, err := c.S3Client.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{
+				Bucket:   aws.String(bucket),
+				Key:      upload.Key,
+				UploadId: upload.UploadId,
+			}); err != nil {
+				// Completed or aborted since it was listed: it's gone already.
+				var apiErr smithy.APIError
+				if errors.As(err, &apiErr) && apiErr.ErrorCode() == "NoSuchUpload" {
+					continue
+				}
+				errs = append(errs, fmt.Errorf("error aborting multipart upload of %s: %w", aws.ToString(upload.Key), err))
+				continue
+			}
+			aborted = append(aborted, upload)
+		}
+	}
+
+	return aborted, errs
 }
 
 func (c *Client) DeleteObjects(ctx context.Context, bucket, prefix string, recursive bool) ([]types.DeletedObject, error) {

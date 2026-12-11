@@ -5,10 +5,22 @@
 ### Breaking changes
 
 - remove the `exo integrations` command and its Fig completion spec subcommand. Use `exo completion` for shell completions. (#984)
+- storage: `exo storage purge` with a path that doesn't end with `/` purges the object with that exact key only. It used to purge every key starting with the path: `sos://my-bucket/a.txt` also purged `a.txt.bak`, `sos://my-bucket/dir` also purged `dir/` and `dir2/`. Add the trailing slash to purge a folder (`sos://my-bucket/dir/`) #990
+- storage: `exo storage purge` prints its errors on stderr instead of stdout, doesn't print `Purge completed` after an error, and exits with code 1. It no longer stops at the first batch of 1000 versions it can't delete (e.g. locked), and no longer reports the same error twice #990
+
+### Improvements
+
+- storage: `exo storage purge` prints a warning on stderr when nothing matched the path. For a path without a trailing slash, it suggests the folder path ending with `/` #990
+
+### Bug fixes
+
+- storage: the `exo storage purge` confirmation prompt for a whole bucket shows `sos://my-bucket/` instead of `sos://my-bucket//` #990
+- storage: `exo storage purge -v` prints the version id of each deleted version (`deleted: a.txt (version 1320108004057777152)`), and `-Q` hides `Purge completed` #990
 
 ### Features
 
 - compute: add `exo compute security-group update` command (#981)
+- storage: `exo storage purge` also aborts the incomplete multipart uploads under the purged prefix, deleting their uploaded parts, as the Portal's purge does #990
 
 ## 1.106.0
 
