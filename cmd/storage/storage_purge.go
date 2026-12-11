@@ -1,4 +1,3 @@
-// AI-modified by claude-opus-5-5 - not reviewed yet
 package storage
 
 import (
@@ -11,6 +10,7 @@ import (
 
 	exocmd "github.com/exoscale/cli/cmd"
 	"github.com/exoscale/cli/pkg/clicmd"
+	"github.com/exoscale/cli/pkg/globalstate"
 	"github.com/exoscale/cli/pkg/storage/sos"
 	"github.com/exoscale/cli/utils"
 )
@@ -105,7 +105,7 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 			}
 			deleted++
 			if c.Verbose {
-				fmt.Println("deleted:", aws.ToString(deletedElt.Key))
+				fmt.Printf("deleted: %s (version %s)\n", aws.ToString(deletedElt.Key), aws.ToString(deletedElt.VersionId))
 			}
 		}
 	}
@@ -137,7 +137,9 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 		}
 	}
 
-	fmt.Println("Purge completed")
+	if !globalstate.Quiet {
+		fmt.Println("Purge completed")
+	}
 	return nil
 }
 

@@ -14,6 +14,7 @@
 
 ### Bug fixes
 - storage: the `exo storage purge` confirmation prompt for a whole bucket shows `sos://my-bucket/` instead of `sos://my-bucket//` (#XXX)
+- storage: `exo storage purge -v` prints the version id of each deleted version (`deleted: a.txt (version 1320108004057777152)`), and `-Q` hides `Purge completed` (#XXX)
 
 ### Features
 

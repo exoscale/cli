@@ -38,7 +38,7 @@ stdout '^dir/pending.bin$'
 
 # Purge a prefix, verbose: only dir/ is purged, not dir2/
 exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/dir/
-stdout '^deleted: dir/a.txt$'
+stdout '^deleted: dir/a.txt \(version [0-9]+\)$'
 stdout '^aborted multipart upload: dir/pending.bin$'
 ! stdout 'dir2'
 stdout 'Purge completed'
@@ -54,7 +54,7 @@ stdout '^dir2/pending.bin$'
 # Purge an object, no trailing slash: only obj.txt is purged, not obj.txt.bak
 # which starts with the same name
 exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/obj.txt
-stdout '^deleted: obj.txt$'
+stdout '^deleted: obj.txt \(version [0-9]+\)$'
 ! stdout 'obj.txt.bak'
 stdout 'Purge completed'
 exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
@@ -80,8 +80,8 @@ stdout '^dir2/pending.bin$'
 # Purge the whole bucket, bare bucket name, long flags: all versions and
 # uploads are gone
 exec exo storage purge --force --verbose sto-pu-$TEST_RUN_ID
-stdout '^deleted: obj.txt.bak$'
-stdout '^deleted: dir2/b.txt$'
+stdout '^deleted: obj.txt.bak \(version [0-9]+\)$'
+stdout '^deleted: dir2/b.txt \(version [0-9]+\)$'
 stdout '^aborted multipart upload: obj.txt.bak$'
 stdout '^aborted multipart upload: dir2/pending.bin$'
 stdout 'Purge completed'
@@ -94,6 +94,10 @@ sos-multipart list sto-pu-$TEST_RUN_ID
 exec exo storage purge -f sos://sto-pu-$TEST_RUN_ID/
 stdout 'Purge completed'
 stderr '^warning: nothing to purge under sos://sto-pu-'$TEST_RUN_ID'/$'
+
+# Quiet: no "Purge completed"
+exec exo -Q storage purge -f sos://sto-pu-$TEST_RUN_ID/
+! stdout .
 
 # A missing bucket: the purge fails before listing anything, on stderr, and
 # doesn't claim to be completed
