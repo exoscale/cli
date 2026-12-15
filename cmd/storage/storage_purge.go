@@ -105,7 +105,11 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 			}
 			deleted++
 			if c.Verbose {
-				fmt.Printf("deleted: %s (version %s)\n", aws.ToString(deletedElt.Key), aws.ToString(deletedElt.VersionId))
+				line := "deleted: " + aws.ToString(deletedElt.Key)
+				if version := aws.ToString(deletedElt.VersionId); version != "" {
+					line += " (version " + version + ")"
+				}
+				fmt.Println(line)
 			}
 		}
 	}
