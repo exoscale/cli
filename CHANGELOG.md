@@ -21,6 +21,7 @@
 
 - compute: add `exo compute security-group update` command (#981)
 - storage: `exo storage purge` also aborts the incomplete multipart uploads under the purged prefix, deleting their uploaded parts, as the Portal's purge does #990
+- sks: add `--kube-reserved-*`, `--system-reserved-*` and `--cpu-manager-*` flags to `exo compute sks nodepool add` and `update` to configure the Nodepools' kubelet resource reservations and CPU manager; `sks nodepool show` displays them (#992)
 
 ## 1.106.0
 

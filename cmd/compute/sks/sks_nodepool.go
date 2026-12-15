@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -48,6 +49,67 @@ func parseSKSNodepoolTaint(v string) (string, *v3.SKSNodepoolTaint, error) {
 	return taintKey, &v3.SKSNodepoolTaint{Effect: v3.SKSNodepoolTaintEffect(taintEffect), Value: taintValue}, nil
 }
 
+// buildReservedResources returns the kubelet reserved resources described by
+// the CLI flag values, or nil when all of them are empty.
+func buildReservedResources(cpu, memory, ephemeralStorage string) *v3.ReservedResources {
+	if cpu == "" && memory == "" && ephemeralStorage == "" {
+		return nil
+	}
+	return &v3.ReservedResources{
+		CPU:              cpu,
+		Memory:           memory,
+		EphemeralStorage: ephemeralStorage,
+	}
+}
+
+// buildCPUManager returns the kubelet CPU manager settings described by the
+// CLI flag values, or nil when no policy, policy option or reconcile period
+// is given.
+func buildCPUManager(policy string, policyOptions []string, reconcilePeriod string) *v3.CPUManager {
+	if policy == "" && len(policyOptions) == 0 && reconcilePeriod == "" {
+		return nil
+	}
+	return &v3.CPUManager{
+		Policy:          v3.CPUManagerPolicy(policy),
+		PolicyOptions:   policyOptions,
+		ReconcilePeriod: reconcilePeriod,
+	}
+}
+
+// validateCPUManagerPolicy checks the --cpu-manager-policy flag value against
+// the supported CPU manager policies. An empty value means "unset".
+func validateCPUManagerPolicy(policy string) error {
+	switch v3.CPUManagerPolicy(policy) {
+	case "", v3.CPUManagerPolicyNone, v3.CPUManagerPolicyStatic:
+		return nil
+	default:
+		return fmt.Errorf("invalid --cpu-manager-policy %q, supported values: %q, %q",
+			policy, v3.CPUManagerPolicyNone, v3.CPUManagerPolicyStatic)
+	}
+}
+
+// validateCPUManagerPolicyOptions checks that CPU manager policy options are
+// only used with the "static" policy, as the API and the kubelet require.
+func validateCPUManagerPolicyOptions(policy string, policyOptions []string) error {
+	if len(policyOptions) > 0 && v3.CPUManagerPolicy(policy) != v3.CPUManagerPolicyStatic {
+		return fmt.Errorf("--cpu-manager-policy-options requires --cpu-manager-policy %q",
+			v3.CPUManagerPolicyStatic)
+	}
+	return nil
+}
+
+// validateCPUManagerReconcilePeriod checks that the
+// --cpu-manager-reconcile-period flag value is a duration, e.g. "10s".
+func validateCPUManagerReconcilePeriod(reconcilePeriod string) error {
+	if reconcilePeriod == "" {
+		return nil
+	}
+	if _, err := time.ParseDuration(reconcilePeriod); err != nil {
+		return fmt.Errorf("invalid --cpu-manager-reconcile-period %q: %w", reconcilePeriod, err)
+	}
+	return nil
+}
+
 type CreateNodepoolOpts struct {
 	Name               string
 	Description        string
@@ -67,6 +129,12 @@ type CreateNodepoolOpts struct {
 	KubeletImageGC     *v3.KubeletImageGC
 	PublicIPAssignment v3.CreateSKSNodepoolRequestPublicIPAssignment
 	KubeletMaxPods     int64
+
+	// Resources reserved for the kube and system components (kubelet
+	// settings), and CPU manager settings. Nil means "leave unset".
+	KubeReserved   *v3.ReservedResources
+	SystemReserved *v3.ReservedResources
+	CPUManager     *v3.CPUManager
 
 	// Nvidia MIG (Multi-Instance GPU) profile to enable on the Nodepool GPUs.
 	// The GPU family it applies to is inferred from the Nodepool instance type.
@@ -161,6 +229,9 @@ func createNodepoolRequest(
 		Labels:             opts.Labels,
 		KubeletImageGC:     opts.KubeletImageGC,
 		PublicIPAssignment: opts.PublicIPAssignment,
+		KubeReserved:       opts.KubeReserved,
+		SystemReserved:     opts.SystemReserved,
+		CPUManager:         opts.CPUManager,
 	}
 
 	aaGroups, err := lookupAntiAffinityGroups(ctx, client, opts.AntiAffinityGroups)

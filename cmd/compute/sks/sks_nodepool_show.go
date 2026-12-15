@@ -16,43 +16,69 @@ import (
 )
 
 type sksNodepoolShowOutput struct {
-	ID                   v3.UUID                          `json:"id"`
-	Name                 string                           `json:"name"`
-	Description          string                           `json:"description"`
-	CreationDate         string                           `json:"creation_date"`
-	InstancePoolID       v3.UUID                          `json:"instance_pool_id"`
-	InstancePrefix       string                           `json:"instance_prefix"`
-	InstanceType         string                           `json:"instance_type"`
-	Template             string                           `json:"template"`
-	TemplateID           v3.UUID                          `json:"template_id"`
-	TemplateSelection    string                           `json:"template_selection"`
-	DiskSize             int64                            `json:"disk_size"`
-	PublicIPAssignment   v3.SKSNodepoolPublicIPAssignment `json:"public_ip"`
-	IPv6                 bool                             `json:"ipv6_enabled" outputLabel:"IPv6"`
-	AntiAffinityGroups   []string                         `json:"anti_affinity_groups"`
-	SecurityGroups       []string                         `json:"security_groups"`
-	PrivateNetworks      []string                         `json:"private_networks"`
-	VPC                  string                           `json:"vpc"`
-	VPCSubnets           []string                         `json:"vpc_subnets"`
-	IPForwarding         bool                             `json:"ip_forwarding"`
-	Version              string                           `json:"version"`
-	Size                 int64                            `json:"size"`
-	State                string                           `json:"state"`
-	Taints               []string                         `json:"taints"`
-	Labels               map[string]string                `json:"labels"`
-	NvidiaMigProfile     string                           `json:"nvidia_mig_profile"`
-	NvidiaDraDriver      bool                             `json:"nvidia_dra_driver"`
-	AddOns               []string                         `json:"addons"`
-	ImageGCMin           string                           `json:"image_gc_min_age"`
-	ImageGcLowThreshold  int64                            `json:"image_gc_low_threshold"`
-	ImageGcHighThreshold int64                            `json:"image_gc_high_threshold"`
-	KubeletMaxPods       int64                            `json:"kubelet_max_pods"`
+	ID                      v3.UUID                          `json:"id"`
+	Name                    string                           `json:"name"`
+	Description             string                           `json:"description"`
+	CreationDate            string                           `json:"creation_date"`
+	InstancePoolID          v3.UUID                          `json:"instance_pool_id"`
+	InstancePrefix          string                           `json:"instance_prefix"`
+	InstanceType            string                           `json:"instance_type"`
+	Template                string                           `json:"template"`
+	TemplateID              v3.UUID                          `json:"template_id"`
+	TemplateSelection       string                           `json:"template_selection"`
+	DiskSize                int64                            `json:"disk_size"`
+	PublicIPAssignment      v3.SKSNodepoolPublicIPAssignment `json:"public_ip"`
+	IPv6                    bool                             `json:"ipv6_enabled" outputLabel:"IPv6"`
+	AntiAffinityGroups      []string                         `json:"anti_affinity_groups"`
+	SecurityGroups          []string                         `json:"security_groups"`
+	PrivateNetworks         []string                         `json:"private_networks"`
+	VPC                     string                           `json:"vpc"`
+	VPCSubnets              []string                         `json:"vpc_subnets"`
+	IPForwarding            bool                             `json:"ip_forwarding"`
+	Version                 string                           `json:"version"`
+	Size                    int64                            `json:"size"`
+	State                   string                           `json:"state"`
+	Taints                  []string                         `json:"taints"`
+	Labels                  map[string]string                `json:"labels"`
+	NvidiaMigProfile        string                           `json:"nvidia_mig_profile"`
+	NvidiaDraDriver         bool                             `json:"nvidia_dra_driver"`
+	AddOns                  []string                         `json:"addons"`
+	ImageGCMin              string                           `json:"image_gc_min_age"`
+	ImageGcLowThreshold     int64                            `json:"image_gc_low_threshold"`
+	ImageGcHighThreshold    int64                            `json:"image_gc_high_threshold"`
+	KubeletMaxPods          int64                            `json:"kubelet_max_pods"`
+	KubeReserved            map[string]string                `json:"kube_reserved"`
+	SystemReserved          map[string]string                `json:"system_reserved"`
+	CPUManagerPolicy        string                           `json:"cpu_manager_policy"`
+	CPUManagerPolicyOptions []string                         `json:"cpu_manager_policy_options"`
+	CPUManagerReconcile     string                           `json:"cpu_manager_reconcile_period"`
 }
 
 func (o *sksNodepoolShowOutput) Type() string { return "SKS Nodepool" }
 func (o *sksNodepoolShowOutput) ToJSON()      { output.JSON(o) }
 func (o *sksNodepoolShowOutput) ToText()      { output.Text(o) }
 func (o *sksNodepoolShowOutput) ToTable()     { output.Table(o) }
+
+// reservedResourcesOutput renders kubelet reserved resources (kube or system)
+// as a map for output, omitting empty values. It returns nil for unset
+// resources.
+func reservedResourcesOutput(rr *v3.ReservedResources) map[string]string {
+	if rr == nil {
+		return nil
+	}
+
+	m := map[string]string{}
+	if rr.CPU != "" {
+		m["cpu"] = rr.CPU
+	}
+	if rr.Memory != "" {
+		m["memory"] = rr.Memory
+	}
+	if rr.EphemeralStorage != "" {
+		m["ephemeral_storage"] = rr.EphemeralStorage
+	}
+	return m
+}
 
 type sksNodepoolShowCmd struct {
 	clicmd.CliCommandSettings `cli-cmd:"-"`
@@ -187,6 +213,26 @@ func (c *sksNodepoolShowCmd) CmdRun(_ *cobra.Command, _ []string) error {
 				return *nodepool.KubeletMaxPods
 			}
 			return kubeletMaxPods
+		}(),
+		KubeReserved:   reservedResourcesOutput(nodepool.KubeReserved),
+		SystemReserved: reservedResourcesOutput(nodepool.SystemReserved),
+		CPUManagerPolicy: func() string {
+			if nodepool.CPUManager != nil {
+				return string(nodepool.CPUManager.Policy)
+			}
+			return ""
+		}(),
+		CPUManagerPolicyOptions: func() []string {
+			if nodepool.CPUManager != nil {
+				return nodepool.CPUManager.PolicyOptions
+			}
+			return nil
+		}(),
+		CPUManagerReconcile: func() string {
+			if nodepool.CPUManager != nil {
+				return nodepool.CPUManager.ReconcilePeriod
+			}
+			return ""
 		}(),
 		Version: nodepool.Version,
 	}
