@@ -55,29 +55,43 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 		defer close(deletedChan)
 		defer close(errChan)
 
-		batchSize := int32(1000)
-		var keyMarker, versionIDMarker string
-		for {
+		list := func(keyMarker, versionIDMarker *string) (*s3.ListObjectVersionsOutput, error) {
 			input := &s3.ListObjectVersionsInput{
 				Bucket:  &bucket,
-				MaxKeys: aws.Int32(batchSize),
+				MaxKeys: aws.Int32(1000),
 				Prefix:  &target,
 			}
-			if keyMarker != "" {
-				input.KeyMarker = &keyMarker
+			if aws.ToString(keyMarker) != "" {
+				input.KeyMarker = keyMarker
 			}
-			if versionIDMarker != "" {
-				input.VersionIdMarker = &versionIDMarker
+			if aws.ToString(versionIDMarker) != "" {
+				input.VersionIdMarker = versionIDMarker
+			}
+			return c.S3Client.ListObjectVersions(ctx, input)
+		}
+
+		page, err := list(nil, nil)
+		if err != nil {
+			errChan <- err
+			return
+		}
+		// One pass over the pages: a version that couldn't be deleted is
+		// neither retried nor reported twice.
+		for page != nil {
+			// List the next page before deleting this one: the markers point
+			// to the last version of this page, and once it's deleted SOS
+			// skips the remaining versions of its key and resumes at the next
+			// key.
+			var next *s3.ListObjectVersionsOutput
+			if aws.ToBool(page.IsTruncated) {
+				if next, err = list(page.NextKeyMarker, page.NextVersionIdMarker); err != nil {
+					errChan <- err
+					return
+				}
 			}
 
-			list, err := c.S3Client.ListObjectVersions(ctx, input)
-			if err != nil {
-				errChan <- err
-				return
-			}
-
-			objects := make([]types.ObjectIdentifier, 0, len(list.Versions)+len(list.DeleteMarkers))
-			for _, element := range list.Versions {
+			objects := make([]types.ObjectIdentifier, 0, len(page.Versions)+len(page.DeleteMarkers))
+			for _, element := range page.Versions {
 				if !purgeTargets(target, aws.ToString(element.Key)) {
 					continue
 				}
@@ -86,7 +100,7 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 					VersionId: element.VersionId,
 				})
 			}
-			for _, element := range list.DeleteMarkers {
+			for _, element := range page.DeleteMarkers {
 				if !purgeTargets(target, aws.ToString(element.Key)) {
 					continue
 				}
@@ -122,14 +136,7 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 				}
 			}
 
-			// One pass over the pages: the markers point after the last
-			// version listed, whether it was deleted or not, so a version
-			// that couldn't be deleted is neither retried nor reported twice.
-			if !aws.ToBool(list.IsTruncated) {
-				return
-			}
-			keyMarker = aws.ToString(list.NextKeyMarker)
-			versionIDMarker = aws.ToString(list.NextVersionIdMarker)
+			page = next
 		}
 	}()
 
