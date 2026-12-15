@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/spf13/cobra"
 
 	exocmd "github.com/exoscale/cli/cmd"
@@ -114,15 +115,17 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 		}
 	}
 
-	aborted, errs := storage.AbortMultipartUploads(exocmd.GContext, bucket, prefix)
+	// Printed as they go: aborting thousands of uploads takes minutes.
+	var aborted int
+	errs := storage.AbortMultipartUploads(exocmd.GContext, bucket, prefix, func(upload types.MultipartUpload) {
+		aborted++
+		if c.Verbose {
+			fmt.Println("aborted multipart upload:", aws.ToString(upload.Key))
+		}
+	})
 	for _, err := range errs {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		failures++
-	}
-	if c.Verbose {
-		for _, upload := range aborted {
-			fmt.Println("aborted multipart upload:", aws.ToString(upload.Key))
-		}
 	}
 
 	if failures > 0 {
@@ -131,7 +134,7 @@ func (c *storagePurgeCmd) CmdRun(_ *cobra.Command, _ []string) error {
 
 	// Nothing matched: not an error, but likely a mistyped path, e.g. a folder
 	// given without its trailing slash, which targets a single object.
-	if deleted == 0 && len(aborted) == 0 {
+	if deleted == 0 && aborted == 0 {
 		if isObject {
 			fmt.Fprintf(os.Stderr,
 				"warning: no object or incomplete multipart upload with the key %q, nothing purged; to purge a folder, end the path with \"/\": %s/\n",

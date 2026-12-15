@@ -145,13 +145,11 @@ func (c *Client) DeleteObjectVersions(ctx context.Context, bucket, target string
 
 // AbortMultipartUploads aborts every incomplete multipart upload of the
 // objects covered by target (see purgeTargets), which deletes the parts already
-// stored for them. An upload that can't be aborted is reported in the errors
-// and the others are still aborted.
-func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string) ([]types.MultipartUpload, []error) {
-	var (
-		aborted []types.MultipartUpload
-		errs    []error
-	)
+// stored for them. onAborted is called for each upload as soon as it is
+// aborted. An upload that can't be aborted is reported in the errors and the
+// others are still aborted.
+func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target string, onAborted func(types.MultipartUpload)) []error {
+	var errs []error
 	pages := s3.NewListMultipartUploadsPaginator(c.S3Client, &s3.ListMultipartUploadsInput{
 		Bucket: aws.String(bucket),
 		Prefix: aws.String(target),
@@ -159,7 +157,7 @@ func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target strin
 	for pages.HasMorePages() {
 		page, err := pages.NextPage(ctx)
 		if err != nil {
-			return aborted, append(errs, fmt.Errorf("error listing multipart uploads: %w", err))
+			return append(errs, fmt.Errorf("error listing multipart uploads: %w", err))
 		}
 
 		for _, upload := range page.Uploads {
@@ -179,11 +177,11 @@ func (c *Client) AbortMultipartUploads(ctx context.Context, bucket, target strin
 				errs = append(errs, fmt.Errorf("error aborting multipart upload of %s: %w", aws.ToString(upload.Key), err))
 				continue
 			}
-			aborted = append(aborted, upload)
+			onAborted(upload)
 		}
 	}
 
-	return aborted, errs
+	return errs
 }
 
 func (c *Client) DeleteObjects(ctx context.Context, bucket, prefix string, recursive bool) ([]types.DeletedObject, error) {
