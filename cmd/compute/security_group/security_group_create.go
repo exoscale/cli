@@ -22,7 +22,8 @@ type securityGroupCreateCmd struct {
 
 	Name string `cli-arg:"#"`
 
-	Description string `cli-usage:"Security Group description"`
+	Description string            `cli-usage:"Security Group description"`
+	Labels      map[string]string `cli-flag:"label" cli-usage:"Security Group label (format: key=value)"`
 }
 
 func (c *securityGroupCreateCmd) CmdAliases() []string { return clicmd.GCreateAlias }
@@ -51,6 +52,7 @@ func (c *securityGroupCreateCmd) CmdRun(_ *cobra.Command, _ []string) error {
 
 	securityGroup := v3.CreateSecurityGroupRequest{
 		Description: c.Description,
+		Labels:      c.Labels,
 		Name:        c.Name,
 	}
 

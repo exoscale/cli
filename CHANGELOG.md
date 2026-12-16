@@ -20,6 +20,7 @@
 ### Features
 
 - compute: add `exo compute security-group update` command (#981)
+- compute: `exo compute security-group create` and `update` accept `--label` (format: `key=value`, repeatable) to set Security Group labels, and `show` displays them
 - storage: `exo storage purge` also aborts the incomplete multipart uploads under the purged prefix, deleting their uploaded parts, as the Portal's purge does #990
 
 ## 1.106.0

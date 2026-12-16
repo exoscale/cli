@@ -1,0 +1,29 @@
+# Test: exo compute security-group label lifecycle: create with labels,
+# show displays them, update replaces them, an unrelated update leaves them
+# untouched, and clearing them is rejected client-side.
+# TEST_ZONE and TEST_RUN_ID are injected by the API test runner.
+
+# security-group commands have no --zone flag, they use the default zone
+env EXOSCALE_ZONE=$TEST_ZONE
+
+# Setup: create a Security Group carrying two labels
+exec exo --output-format json compute security-group create $TEST_RUN_ID-sg-labels --label env=test --label team=platform
+json-setenv SG_LABELS_ID id stdout
+defer exo compute security-group delete -f $SG_LABELS_ID
+
+# show displays the labels (map keys are emitted sorted)
+exec exo --output-format json compute security-group show $TEST_RUN_ID-sg-labels
+stdout '"labels":{"env":"test","team":"platform"}'
+
+# update replaces the labels: env changes and team is dropped
+exec exo --output-format json compute security-group update $TEST_RUN_ID-sg-labels --label env=prod
+stdout '"labels":{"env":"prod"}'
+
+# Updating an unrelated field leaves the labels untouched
+exec exo --output-format json compute security-group update $TEST_RUN_ID-sg-labels --description 'e2e labels note'
+stdout '"description": ?"e2e labels note"'
+stdout '"labels":{"env":"prod"}'
+
+# Clearing the labels via the "[=]" marker is rejected before any API call
+! exec exo compute security-group update $TEST_RUN_ID-sg-labels --label '[=]'
+stderr 'clearing the labels is not supported yet'
