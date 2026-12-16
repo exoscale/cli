@@ -1,4 +1,5 @@
-# exo storage purge: usage errors, raised before any API call
+# exo storage purge: usage errors and the confirmation prompt, before any API
+# call
 
 env EXOSCALE_CONFIG=test-config.toml
 
@@ -14,6 +15,24 @@ stderr 'error: invalid argument: "sos://"'
 ! exec exo storage purge -f sos:///dir/
 stderr 'error: invalid argument: "sos:///dir/"'
 
+# The confirmation prompt names the target as an sos:// URL, with a single
+# slash after the bucket. Answering no exits before any API call.
+stdin no.txt
+exec exo storage purge sos://my-bucket/
+stdout 'Are you sure you want to delete sos://my-bucket/\?'
+stdin no.txt
+exec exo storage purge my-bucket
+stdout 'Are you sure you want to delete sos://my-bucket/\?'
+stdin no.txt
+exec exo storage purge sos://my-bucket/dir/
+stdout 'Are you sure you want to delete sos://my-bucket/dir/\?'
+stdin no.txt
+exec exo storage purge sos://my-bucket/dir/a.txt
+stdout 'Are you sure you want to delete sos://my-bucket/dir/a.txt\?'
+! stdout 'Purge completed'
+
+-- no.txt --
+n
 -- test-config.toml --
 defaultaccount = "Exoscale-Test"
 

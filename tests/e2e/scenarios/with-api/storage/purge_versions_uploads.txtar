@@ -1,0 +1,113 @@
+# exo storage purge: deletes every version of the objects under a prefix, or
+# of a single object, and aborts the incomplete multipart uploads of the same
+# keys
+
+# Setup: versioned bucket, two versions of obj.txt, one object and one
+# incomplete multipart upload next to it (obj.txt.bak), under dir/ and under
+# dir2/. Deferred commands run in reverse order: purge first, so that rb can
+# delete the bucket.
+exec exo --zone $TEST_ZONE --output-format json storage mb sos://sto-pu-$TEST_RUN_ID
+defer exo storage rb -f sos://sto-pu-$TEST_RUN_ID
+defer exo storage purge -f sos://sto-pu-$TEST_RUN_ID/
+exec exo storage bucket versioning enable -z $TEST_ZONE sos://sto-pu-$TEST_RUN_ID
+exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/obj.txt
+exec exo storage upload v2.txt sos://sto-pu-$TEST_RUN_ID/obj.txt
+exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/dir/a.txt
+exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/dir2/b.txt
+exec exo storage upload v1.txt sos://sto-pu-$TEST_RUN_ID/obj.txt.bak
+sos-multipart create sto-pu-$TEST_RUN_ID obj.txt.bak
+sos-multipart create sto-pu-$TEST_RUN_ID dir/pending.bin
+sos-multipart create sto-pu-$TEST_RUN_ID dir2/pending.bin
+exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+stdout 'obj.txt .* v1'
+stdout 'obj.txt .* v0'
+sos-multipart list sto-pu-$TEST_RUN_ID
+stdout '^obj.txt.bak$'
+stdout '^dir/pending.bin$'
+stdout '^dir2/pending.bin$'
+
+# Answering no to the confirmation prompt keeps everything
+stdin no.txt
+exec exo storage purge sos://sto-pu-$TEST_RUN_ID/dir/
+stdout 'Are you sure you want to delete sos://sto-pu-'$TEST_RUN_ID'/dir/\?'
+! stdout 'Purge completed'
+exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+stdout 'dir/a.txt'
+sos-multipart list sto-pu-$TEST_RUN_ID
+stdout '^dir/pending.bin$'
+
+# Purge a prefix, verbose: only dir/ is purged, not dir2/
+exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/dir/
+stdout '^deleted: dir/a.txt \(version [0-9]+\)$'
+stdout '^aborted multipart upload: dir/pending.bin$'
+! stdout 'dir2'
+stdout 'Purge completed'
+! stderr 'warning'
+exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+! stdout 'dir/a.txt'
+stdout 'dir2/b.txt'
+stdout 'obj.txt'
+sos-multipart list sto-pu-$TEST_RUN_ID
+! stdout '^dir/pending.bin$'
+stdout '^dir2/pending.bin$'
+
+# Purge an object, no trailing slash: only obj.txt is purged, not obj.txt.bak
+# which starts with the same name
+exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/obj.txt
+stdout '^deleted: obj.txt \(version [0-9]+\)$'
+! stdout 'obj.txt.bak'
+stdout 'Purge completed'
+exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+! stdout '(^|\s)obj\.txt\s'
+stdout 'obj.txt.bak'
+sos-multipart list sto-pu-$TEST_RUN_ID
+stdout '^obj.txt.bak$'
+
+# Purge a folder without its trailing slash: it is an object path, and no
+# object has the key dir2, so nothing is purged and a warning points to the
+# folder path
+exec exo storage purge -f -v sos://sto-pu-$TEST_RUN_ID/dir2
+! stdout 'deleted'
+! stdout 'aborted'
+stdout 'Purge completed'
+stderr '^warning: no object or incomplete multipart upload with the key "dir2", nothing purged'
+stderr 'end the path with "/": sos://sto-pu-'$TEST_RUN_ID'/dir2/$'
+exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+stdout 'dir2/b.txt'
+sos-multipart list sto-pu-$TEST_RUN_ID
+stdout '^dir2/pending.bin$'
+
+# Purge the whole bucket, bare bucket name, long flags: all versions and
+# uploads are gone
+exec exo storage purge --force --verbose sto-pu-$TEST_RUN_ID
+stdout '^deleted: obj.txt.bak \(version [0-9]+\)$'
+stdout '^deleted: dir2/b.txt \(version [0-9]+\)$'
+stdout '^aborted multipart upload: obj.txt.bak$'
+stdout '^aborted multipart upload: dir2/pending.bin$'
+stdout 'Purge completed'
+exec exo storage ls --versions -r sos://sto-pu-$TEST_RUN_ID/
+! stdout .
+sos-multipart list sto-pu-$TEST_RUN_ID
+! stdout .
+
+# Purge the empty bucket: nothing to purge, a warning says so
+exec exo storage purge -f sos://sto-pu-$TEST_RUN_ID/
+stdout 'Purge completed'
+stderr '^warning: nothing to purge under sos://sto-pu-'$TEST_RUN_ID'/$'
+
+# Quiet: no "Purge completed"
+exec exo -Q storage purge -f sos://sto-pu-$TEST_RUN_ID/
+! stdout .
+
+# A missing bucket: the purge fails before listing anything, on stderr, and
+# doesn't claim to be completed
+! exec exo storage purge -f sos://sto-pu-missing-$TEST_RUN_ID/
+stderr '^error: unable to initialize storage client: .*bucket not found'
+! stdout 'Purge completed'
+
+-- v1.txt --
+version 1
+-- v2.txt --
+version 2
+-- no.txt --
+n
