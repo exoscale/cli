@@ -30,29 +30,38 @@ type sksNodepoolAddCmd struct {
 	Cluster string `cli-arg:"#" cli-usage:"CLUSTER-NAME|ID"`
 	Name    string `cli-arg:"#" cli-usage:"NODEPOOL-NAME"`
 
-	AntiAffinityGroups   []string `cli-flag:"anti-affinity-group" cli-usage:"Nodepool Anti-Affinity Group NAME|ID (can be specified multiple times)"`
-	DeployTarget         string   `cli-usage:"Nodepool Deploy Target NAME|ID"`
-	Description          string   `cli-usage:"Nodepool description"`
-	DiskSize             int64    `cli-usage:"Nodepool Compute instances disk size"`
-	ImageGcLowThreshold  int64    `cli-flag:"image-gc-low-threshold" cli-usage:"the percent of disk usage after which image garbage collection is never run"`
-	ImageGcHighThreshold int64    `cli-flag:"image-gc-high-threshold" cli-usage:"the percent of disk usage after which image garbage collection is always run"`
-	ImageGcMinAge        string   `cli-flag:"image-gc-min-age" cli-usage:"maximum age an image can be unused before it is garbage collected"`
-	KubeletMaxPods       int64    `cli-flag:"kubelet-max-pods" cli-usage:"maximum number of pods that can run on a node (default: 110)"`
-	InstancePrefix       string   `cli-usage:"string to prefix Nodepool member names with"`
-	InstanceType         string   `cli-usage:"Nodepool Compute instances type"`
-	Labels               []string `cli-flag:"label" cli-usage:"Nodepool label (format: key=value)"`
-	NvidiaMigProfile     string   `cli-flag:"nvidia-mig-profile" cli-usage:"Nvidia MIG profile to enable on the Nodepool GPUs (e.g. 4g.24gb); the GPU family is inferred from the instance type"`
-	NvidiaDraDriver      bool     `cli-flag:"nvidia-dra-driver" cli-usage:"expose the Nodepool GPUs with the Nvidia DRA driver instead of the device plugin (requires Kubernetes 1.34+)"`
-	PrivateNetworks      []string `cli-flag:"private-network" cli-usage:"Nodepool Private Network NAME|ID (can be specified multiple times)"`
-	SecurityGroups       []string `cli-flag:"security-group" cli-usage:"Nodepool Security Group NAME|ID (can be specified multiple times)"`
-	Size                 int64    `cli-usage:"Nodepool size"`
-	StorageLvm           bool     `cli-usage:"Create nodes with non-standard partitioning for persistent storage"`
-	Taints               []string `cli-flag:"taint" cli-usage:"Kubernetes taint to apply to Nodepool Nodes (format: KEY=VALUE:EFFECT, can be specified multiple times)"`
-	VPC                  string   `cli-flag:"vpc" cli-usage:"VPC NAME|ID to attach the Nodepool instances to (requires --vpc-subnet)"`
-	VPCSubnets           []string `cli-flag:"vpc-subnet" cli-usage:"VPC Subnet NAME|ID to attach the Nodepool instances to (can be specified multiple times)"`
-	IPForwarding         bool     `cli-flag:"ip-forwarding" cli-usage:"allow the Nodepool instances to act as routers in their VPC (IP forwarding)"`
-	Zone                 string   `cli-short:"z" cli-usage:"SKS cluster zone"`
-	PublicIPAssignment   string   `cli-flag:"public-ip" cli-usage:"Configures public IP assignment of the Instances (inet4|dual). (default: inet4)"`
+	AntiAffinityGroups      []string `cli-flag:"anti-affinity-group" cli-usage:"Nodepool Anti-Affinity Group NAME|ID (can be specified multiple times)"`
+	CPUManagerPolicy        string   `cli-flag:"cpu-manager-policy" cli-usage:"kubelet CPU management policy (none|static); the \"static\" policy requires a CPU reservation in --kube-reserved-cpu or --system-reserved-cpu"`
+	CPUManagerOptions       []string `cli-flag:"cpu-manager-policy-options" cli-usage:"kubelet CPU manager policy option (can be specified multiple times, only valid with --cpu-manager-policy static)"`
+	CPUManagerReconcile     string   `cli-flag:"cpu-manager-reconcile-period" cli-usage:"kubelet CPU manager reconcile period (e.g. 10s)"`
+	DeployTarget            string   `cli-usage:"Nodepool Deploy Target NAME|ID"`
+	Description             string   `cli-usage:"Nodepool description"`
+	DiskSize                int64    `cli-usage:"Nodepool Compute instances disk size"`
+	ImageGcLowThreshold     int64    `cli-flag:"image-gc-low-threshold" cli-usage:"the percent of disk usage after which image garbage collection is never run"`
+	ImageGcHighThreshold    int64    `cli-flag:"image-gc-high-threshold" cli-usage:"the percent of disk usage after which image garbage collection is always run"`
+	ImageGcMinAge           string   `cli-flag:"image-gc-min-age" cli-usage:"maximum age an image can be unused before it is garbage collected"`
+	KubeReservedCPU         string   `cli-flag:"kube-reserved-cpu" cli-usage:"CPU reserved for Kubernetes components (e.g. 200m)"`
+	KubeReservedMemory      string   `cli-flag:"kube-reserved-memory" cli-usage:"memory reserved for Kubernetes components (e.g. 512Mi)"`
+	KubeReservedEphemeral   string   `cli-flag:"kube-reserved-ephemeral-storage" cli-usage:"ephemeral storage reserved for Kubernetes components (e.g. 1Gi)"`
+	KubeletMaxPods          int64    `cli-flag:"kubelet-max-pods" cli-usage:"maximum number of pods that can run on a node (default: 110)"`
+	InstancePrefix          string   `cli-usage:"string to prefix Nodepool member names with"`
+	InstanceType            string   `cli-usage:"Nodepool Compute instances type"`
+	Labels                  []string `cli-flag:"label" cli-usage:"Nodepool label (format: key=value)"`
+	NvidiaMigProfile        string   `cli-flag:"nvidia-mig-profile" cli-usage:"Nvidia MIG profile to enable on the Nodepool GPUs (e.g. 4g.24gb); the GPU family is inferred from the instance type"`
+	NvidiaDraDriver         bool     `cli-flag:"nvidia-dra-driver" cli-usage:"expose the Nodepool GPUs with the Nvidia DRA driver instead of the device plugin (requires Kubernetes 1.34+)"`
+	PrivateNetworks         []string `cli-flag:"private-network" cli-usage:"Nodepool Private Network NAME|ID (can be specified multiple times)"`
+	SecurityGroups          []string `cli-flag:"security-group" cli-usage:"Nodepool Security Group NAME|ID (can be specified multiple times)"`
+	Size                    int64    `cli-usage:"Nodepool size"`
+	StorageLvm              bool     `cli-usage:"Create nodes with non-standard partitioning for persistent storage"`
+	SystemReservedCPU       string   `cli-flag:"system-reserved-cpu" cli-usage:"CPU reserved for system components (e.g. 100m)"`
+	SystemReservedMemory    string   `cli-flag:"system-reserved-memory" cli-usage:"memory reserved for system components (e.g. 256Mi)"`
+	SystemReservedEphemeral string   `cli-flag:"system-reserved-ephemeral-storage" cli-usage:"ephemeral storage reserved for system components (e.g. 2Gi)"`
+	Taints                  []string `cli-flag:"taint" cli-usage:"Kubernetes taint to apply to Nodepool Nodes (format: KEY=VALUE:EFFECT, can be specified multiple times)"`
+	VPC                     string   `cli-flag:"vpc" cli-usage:"VPC NAME|ID to attach the Nodepool instances to (requires --vpc-subnet)"`
+	VPCSubnets              []string `cli-flag:"vpc-subnet" cli-usage:"VPC Subnet NAME|ID to attach the Nodepool instances to (can be specified multiple times)"`
+	IPForwarding            bool     `cli-flag:"ip-forwarding" cli-usage:"allow the Nodepool instances to act as routers in their VPC (IP forwarding)"`
+	Zone                    string   `cli-short:"z" cli-usage:"SKS cluster zone"`
+	PublicIPAssignment      string   `cli-flag:"public-ip" cli-usage:"Configures public IP assignment of the Instances (inet4|dual). (default: inet4)"`
 }
 
 func (c *sksNodepoolAddCmd) CmdAliases() []string { return nil }
@@ -71,7 +80,16 @@ func (c *sksNodepoolAddCmd) CmdPreRun(cmd *cobra.Command, args []string) error {
 	if err := clicmd.CliCommandDefaultPreRun(c, cmd, args); err != nil {
 		return err
 	}
-	return validateVPCFlags("vpc", "vpc-subnet", c.VPC, c.VPCSubnets)
+	if err := validateVPCFlags("vpc", "vpc-subnet", c.VPC, c.VPCSubnets); err != nil {
+		return err
+	}
+	if err := validateCPUManagerPolicy(c.CPUManagerPolicy); err != nil {
+		return err
+	}
+	if err := validateCPUManagerPolicyOptions(c.CPUManagerPolicy, c.CPUManagerOptions); err != nil {
+		return err
+	}
+	return validateCPUManagerReconcilePeriod(c.CPUManagerReconcile)
 }
 
 func (c *sksNodepoolAddCmd) CmdRun(_ *cobra.Command, _ []string) error {
@@ -134,6 +152,9 @@ func (c *sksNodepoolAddCmd) CmdRun(_ *cobra.Command, _ []string) error {
 		PublicIPAssignment: publicIPAssignment,
 		NvidiaMigProfile:   c.NvidiaMigProfile,
 		NvidiaDraDriver:    c.NvidiaDraDriver,
+		KubeReserved:       buildReservedResources(c.KubeReservedCPU, c.KubeReservedMemory, c.KubeReservedEphemeral),
+		SystemReserved:     buildReservedResources(c.SystemReservedCPU, c.SystemReservedMemory, c.SystemReservedEphemeral),
+		CPUManager:         buildCPUManager(c.CPUManagerPolicy, c.CPUManagerOptions, c.CPUManagerReconcile),
 	}
 
 	nodepoolReq, err := createNodepoolRequest(ctx, client, opts)

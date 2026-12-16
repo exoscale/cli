@@ -1,0 +1,32 @@
+# SKS Nodepool kubelet settings: kube-reserved, system-reserved and cpu-manager,
+# set when adding a Nodepool and updated in place. The "static" CPU manager
+# policy requires a CPU reservation in kube-reserved or system-reserved.
+# Every command passes -z $TEST_ZONE: the CLI does not read EXO_ZONE.
+
+exec exo --output-format json compute sks create $TEST_RUN_ID-sks-kubelet -z $TEST_ZONE --service-level starter
+defer exo compute sks delete --force --nodepools -z $TEST_ZONE $TEST_RUN_ID-sks-kubelet
+
+# Add a Nodepool with resource reservations and the static CPU manager policy
+exec exo --output-format json compute sks nodepool add -z $TEST_ZONE $TEST_RUN_ID-sks-kubelet $TEST_RUN_ID-np --size 1 --instance-type standard.small --kube-reserved-cpu 200m --kube-reserved-memory 512Mi --system-reserved-cpu 100m --cpu-manager-policy static --cpu-manager-policy-options full-pcpus-only --cpu-manager-reconcile-period 10s
+stdout '"kube_reserved":\{"cpu":"200m","memory":"512Mi"\}'
+stdout '"system_reserved":\{"cpu":"100m"\}'
+stdout '"cpu_manager_policy":"static"'
+stdout '"cpu_manager_policy_options":\["full-pcpus-only"\]'
+stdout '"cpu_manager_reconcile_period":"10s"'
+
+# Changing only the CPU manager policy options keeps the reservations, the
+# policy and the reconcile period
+exec exo --output-format json compute sks nodepool update -z $TEST_ZONE $TEST_RUN_ID-sks-kubelet $TEST_RUN_ID-np --cpu-manager-policy-options distribute-cpus-across-numa
+stdout '"kube_reserved":\{"cpu":"200m","memory":"512Mi"\}'
+stdout '"system_reserved":\{"cpu":"100m"\}'
+stdout '"cpu_manager_policy":"static"'
+stdout '"cpu_manager_policy_options":\["distribute-cpus-across-numa"\]'
+stdout '"cpu_manager_reconcile_period":"10s"'
+
+# An update not touching the kubelet settings keeps them
+exec exo --output-format json compute sks nodepool update -z $TEST_ZONE $TEST_RUN_ID-sks-kubelet $TEST_RUN_ID-np --description 'cli e2e'
+stdout '"kube_reserved":\{"cpu":"200m","memory":"512Mi"\}'
+stdout '"system_reserved":\{"cpu":"100m"\}'
+stdout '"cpu_manager_policy":"static"'
+stdout '"cpu_manager_policy_options":\["distribute-cpus-across-numa"\]'
+stdout '"cpu_manager_reconcile_period":"10s"'

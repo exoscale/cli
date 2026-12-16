@@ -131,3 +131,80 @@ func TestBuildNvidiaMigProfiles(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildReservedResources(t *testing.T) {
+	require.Nil(t, buildReservedResources("", "", ""))
+	require.Equal(t,
+		&v3.ReservedResources{CPU: "200m"},
+		buildReservedResources("200m", "", ""),
+	)
+	require.Equal(t,
+		&v3.ReservedResources{CPU: "200m", Memory: "512Mi", EphemeralStorage: "1Gi"},
+		buildReservedResources("200m", "512Mi", "1Gi"),
+	)
+	require.Equal(t,
+		&v3.ReservedResources{Memory: "512Mi"},
+		buildReservedResources("", "512Mi", ""),
+	)
+}
+
+func TestBuildCPUManager(t *testing.T) {
+	require.Nil(t, buildCPUManager("", nil, ""))
+
+	got := buildCPUManager("static", []string{"full-pcpus-only"}, "10s")
+	require.NotNil(t, got)
+	require.Equal(t, v3.CPUManagerPolicyStatic, got.Policy)
+	require.Equal(t, []string{"full-pcpus-only"}, got.PolicyOptions)
+	require.Equal(t, "10s", got.ReconcilePeriod)
+
+	// A reconcile period alone is enough to build a CPU manager.
+	got = buildCPUManager("", nil, "20s")
+	require.NotNil(t, got)
+	require.Equal(t, "", string(got.Policy))
+	require.Equal(t, "20s", got.ReconcilePeriod)
+}
+
+func TestReservedResourcesOutput(t *testing.T) {
+	// Unset resources render as nil (JSON null, table "n/a").
+	require.Nil(t, reservedResourcesOutput(nil))
+
+	// Set but empty resources render as an empty map.
+	require.Equal(t, map[string]string{}, reservedResourcesOutput(&v3.ReservedResources{}))
+
+	require.Equal(t,
+		map[string]string{"cpu": "200m", "memory": "512Mi", "ephemeral_storage": "1Gi"},
+		reservedResourcesOutput(&v3.ReservedResources{
+			CPU: "200m", Memory: "512Mi", EphemeralStorage: "1Gi",
+		}),
+	)
+
+	// Empty values are omitted from the map.
+	require.Equal(t,
+		map[string]string{"cpu": "200m"},
+		reservedResourcesOutput(&v3.ReservedResources{CPU: "200m"}),
+	)
+}
+
+func TestValidateCPUManagerPolicy(t *testing.T) {
+	require.NoError(t, validateCPUManagerPolicy(""))
+	require.NoError(t, validateCPUManagerPolicy("none"))
+	require.NoError(t, validateCPUManagerPolicy("static"))
+	require.Error(t, validateCPUManagerPolicy("bogus"))
+}
+
+func TestValidateCPUManagerPolicyOptions(t *testing.T) {
+	require.NoError(t, validateCPUManagerPolicyOptions("static", []string{"full-pcpus-only"}))
+	require.NoError(t, validateCPUManagerPolicyOptions("static", nil))
+	// Options without any policy, or with a non-static policy, are rejected.
+	require.Error(t, validateCPUManagerPolicyOptions("", []string{"full-pcpus-only"}))
+	require.Error(t, validateCPUManagerPolicyOptions("none", []string{"full-pcpus-only"}))
+	// No options is always fine.
+	require.NoError(t, validateCPUManagerPolicyOptions("none", nil))
+}
+
+func TestValidateCPUManagerReconcilePeriod(t *testing.T) {
+	require.NoError(t, validateCPUManagerReconcilePeriod(""))
+	require.NoError(t, validateCPUManagerReconcilePeriod("10s"))
+	require.NoError(t, validateCPUManagerReconcilePeriod("1m30s"))
+	require.Error(t, validateCPUManagerReconcilePeriod("bogus"))
+}

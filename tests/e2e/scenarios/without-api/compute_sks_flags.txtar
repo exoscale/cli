@@ -17,6 +17,15 @@ stdout '--nvidia-mig-profile string'
 stdout '--vpc string'
 stdout '--vpc-subnet strings'
 stdout '--ip-forwarding'
+stdout '--kube-reserved-cpu string'
+stdout '--kube-reserved-memory string'
+stdout '--kube-reserved-ephemeral-storage string'
+stdout '--system-reserved-cpu string'
+stdout '--system-reserved-memory string'
+stdout '--system-reserved-ephemeral-storage string'
+stdout '--cpu-manager-policy string'
+stdout '--cpu-manager-policy-options strings'
+stdout '--cpu-manager-reconcile-period string'
 
 exec exo compute sks nodepool update --help
 stdout '--nvidia-dra-driver'
@@ -25,6 +34,15 @@ stdout '--template string'
 stdout '--vpc string'
 stdout '--vpc-subnet strings'
 stdout '--ip-forwarding'
+stdout '--kube-reserved-cpu string'
+stdout '--kube-reserved-memory string'
+stdout '--kube-reserved-ephemeral-storage string'
+stdout '--system-reserved-cpu string'
+stdout '--system-reserved-memory string'
+stdout '--system-reserved-ephemeral-storage string'
+stdout '--cpu-manager-policy string'
+stdout '--cpu-manager-policy-options strings'
+stdout '--cpu-manager-reconcile-period string'
 
 # A VPC and its Subnets must be given together, checked before any API call
 env EXOSCALE_CONFIG=test-config.toml
@@ -42,6 +60,22 @@ stderr 'at least one --vpc-subnet is required when --vpc is specified'
 
 ! exec exo compute sks nodepool update my-cluster my-nodepool --vpc '' --vpc-subnet front
 stderr '--vpc is required when --vpc-subnet is specified'
+
+# The kubelet CPU manager flag values are checked before any API call
+! exec exo compute sks nodepool add my-cluster my-nodepool --cpu-manager-policy bogus
+stderr 'invalid --cpu-manager-policy "bogus", supported values: "none", "static"'
+
+! exec exo compute sks nodepool add my-cluster my-nodepool --cpu-manager-policy none --cpu-manager-policy-options full-pcpus-only
+stderr '--cpu-manager-policy-options requires --cpu-manager-policy "static"'
+
+! exec exo compute sks nodepool add my-cluster my-nodepool --cpu-manager-reconcile-period bogus
+stderr 'invalid --cpu-manager-reconcile-period "bogus"'
+
+! exec exo compute sks nodepool update my-cluster my-nodepool --cpu-manager-policy bogus
+stderr 'invalid --cpu-manager-policy "bogus", supported values: "none", "static"'
+
+! exec exo compute sks nodepool update my-cluster my-nodepool --cpu-manager-reconcile-period bogus
+stderr 'invalid --cpu-manager-reconcile-period "bogus"'
 
 -- test-config.toml --
 defaultaccount = "Exoscale-Test"
