@@ -75,9 +75,6 @@ func (c *sksNodepoolUpdateCmd) CmdPreRun(cmd *cobra.Command, args []string) erro
 	if err := validateVPCFlags("vpc", "vpc-subnet", c.VPC, c.VPCSubnets); err != nil {
 		return err
 	}
-	// The --cpu-manager-policy-options / --cpu-manager-policy consistency
-	// check needs the effective policy (possibly inherited from the Nodepool),
-	// so it is done in CmdRun; here we only validate the flag values.
 	if err := validateCPUManagerPolicy(c.CPUManagerPolicy); err != nil {
 		return err
 	}
