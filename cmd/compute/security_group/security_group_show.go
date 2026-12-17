@@ -3,7 +3,9 @@ package security_group
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/olekukonko/tablewriter"
@@ -35,6 +37,7 @@ type securityGroupShowOutput struct {
 	ID              v3.UUID                       `json:"id"`
 	Name            string                        `json:"name"`
 	Description     string                        `json:"description"`
+	Labels          map[string]string             `json:"labels"`
 	ExternalSources []string                      `json:"external_sources"`
 	IngressRules    []securityGroupRuleOutput     `json:"ingress_rules"`
 	EgressRules     []securityGroupRuleOutput     `json:"egress_rules"`
@@ -126,6 +129,17 @@ func (o *securityGroupShowOutput) ToTable() {
 	t.Append([]string{"ID", o.ID.String()})
 	t.Append([]string{"Name", o.Name})
 	t.Append([]string{"Description", o.Description})
+	t.Append([]string{"Labels", func() string {
+		if len(o.Labels) == 0 {
+			return "n/a"
+		}
+
+		pairs := make([]string, 0, len(o.Labels))
+		for _, k := range slices.Sorted(maps.Keys(o.Labels)) {
+			pairs = append(pairs, fmt.Sprintf("%s:%s", k, o.Labels[k]))
+		}
+		return strings.Join(pairs, "\n")
+	}()})
 	t.Append([]string{"Ingress Rules", formatRule(o.IngressRules)})
 	t.Append([]string{"Egress Rules", formatRule(o.EgressRules)})
 	t.Append([]string{"External Sources", formatExternalSources(o.ExternalSources)})
@@ -184,6 +198,7 @@ func (c *securityGroupShowCmd) CmdRun(_ *cobra.Command, _ []string) error {
 		ID:              securityGroup.ID,
 		Name:            securityGroup.Name,
 		Description:     securityGroup.Description,
+		Labels:          securityGroup.Labels,
 		ExternalSources: externalSources,
 		IngressRules:    make([]securityGroupRuleOutput, 0),
 		EgressRules:     make([]securityGroupRuleOutput, 0),

@@ -22,8 +22,9 @@ type securityGroupUpdateCmd struct {
 
 	SecurityGroup string `cli-arg:"#" cli-usage:"NAME|ID"`
 
-	Name        string `cli-usage:"Security Group name"`
-	Description string `cli-usage:"Security Group description"`
+	Name        string            `cli-usage:"Security Group name"`
+	Description string            `cli-usage:"Security Group description"`
+	Labels      map[string]string `cli-flag:"label" cli-usage:"Security Group label (format: key=value)"`
 }
 
 func (c *securityGroupUpdateCmd) CmdAliases() []string { return clicmd.GUpdateAlias }
@@ -33,7 +34,7 @@ func (c *securityGroupUpdateCmd) CmdShort() string {
 }
 
 func (c *securityGroupUpdateCmd) CmdLong() string {
-	return fmt.Sprintf(`This command updates a Compute instance Security Group name and/or description.
+	return fmt.Sprintf(`This command updates a Compute instance Security Group name, description and/or labels.
 
 Supported output template annotations: %s`,
 		strings.Join(output.TemplateAnnotations(&securityGroupShowOutput{}), ", "))
@@ -45,8 +46,9 @@ func (c *securityGroupUpdateCmd) CmdPreRun(cmd *cobra.Command, args []string) er
 	}
 
 	if !cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Name)) &&
-		!cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Description)) {
-		clicmd.CmdExitOnUsageError(cmd, "either --name or --description is required")
+		!cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Description)) &&
+		!cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Labels)) {
+		clicmd.CmdExitOnUsageError(cmd, "either --name, --description or --label is required")
 	}
 
 	// TODO: remove this validation once the spec marks these fields as nullable
@@ -56,6 +58,11 @@ func (c *securityGroupUpdateCmd) CmdPreRun(cmd *cobra.Command, args []string) er
 	}
 	if cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Description)) && c.Description == "" {
 		clicmd.CmdExitOnUsageError(cmd, "clearing the description is not supported yet")
+	}
+	if cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Labels)) {
+		if v, ok := c.Labels[""]; ok && v == "" {
+			clicmd.CmdExitOnUsageError(cmd, "clearing the labels is not supported yet")
+		}
 	}
 
 	return nil
@@ -81,6 +88,7 @@ func (c *securityGroupUpdateCmd) CmdRun(cmd *cobra.Command, _ []string) error {
 	request := v3.UpdateSecurityGroupRequest{
 		Name:        securityGroup.Name,
 		Description: securityGroup.Description,
+		Labels:      securityGroup.Labels,
 	}
 
 	if cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Name)) {
@@ -89,6 +97,10 @@ func (c *securityGroupUpdateCmd) CmdRun(cmd *cobra.Command, _ []string) error {
 
 	if cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Description)) {
 		request.Description = c.Description
+	}
+
+	if cmd.Flags().Changed(clicmd.MustCLICommandFlagName(c, &c.Labels)) {
+		request.Labels = c.Labels
 	}
 
 	op, err := client.UpdateSecurityGroup(ctx, securityGroup.ID, request)
