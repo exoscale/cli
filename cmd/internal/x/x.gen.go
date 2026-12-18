@@ -822,9 +822,9 @@ func XGetModel(paramId string, params *viper.Viper) (*gentleman.Response, map[st
 	return resp, decoded, nil
 }
 
-// XGetUserOrgConsumptionQuota [BETA] Get Organization Consumption Quota
-func XGetUserOrgConsumptionQuota(params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
-	handlerPath := "get-user-org-consumption-quota"
+// XGetUserOrgRateLimit [BETA] Get Organization Rate Limit
+func XGetUserOrgRateLimit(params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "get-user-org-rate-limit"
 	if xSubcommand {
 		handlerPath = "x " + handlerPath
 	}
@@ -834,7 +834,7 @@ func XGetUserOrgConsumptionQuota(params *viper.Viper) (*gentleman.Response, map[
 		server = xServers()[viper.GetInt("server-index")]["url"]
 	}
 
-	url := server + "/ai/quota"
+	url := server + "/ai/rate-limit"
 
 	req := cli.Client.Get().URL(url)
 
@@ -13794,6 +13794,10 @@ func XListSecurityGroups(params *viper.Viper) (*gentleman.Response, map[string]i
 	if paramVisibility != "" {
 		req = req.AddQuery("visibility", fmt.Sprintf("%v", paramVisibility))
 	}
+	paramLabels := params.GetString("labels")
+	if paramLabels != "" {
+		req = req.AddQuery("labels", fmt.Sprintf("%v", paramLabels))
+	}
 
 	cli.HandleBefore(handlerPath, params, req)
 
@@ -17313,7 +17317,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "create-deployment",
 			Short:   "Create Deployment",
-			Long:    cli.Markdown("Deploy a model on an inference server\n## Request Schema (application/json)\n\ndescription: Deploy an AI model onto a set of GPUs\nproperties:\n  gpu-count:\n    description: Number of GPUs (1-8)\n    format: int64\n    minimum: 1\n    type: integer\n  gpu-type:\n    description: GPU type family (e.g., gpua5000, gpu3080ti)\n    type: string\n  inference-engine-parameters:\n    description: Optional extra inference engine server CLI args\n    items:\n      type: string\n    type: array\n  inference-engine-version:\n    $ref: '#/components/schemas/inference-engine-version'\n  model:\n    $ref: '#/components/schemas/model-ref'\n  name:\n    description: Deployment name\n    minLength: 1\n    type: string\n  product-name:\n    description: Billing identifier for this deployment. Used by the Router for usage counters and Kafka events.\n    maxLength: 256\n    minLength: 1\n    pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$\n    type: string\n  replicas:\n    description: Number of replicas (>=1)\n    format: int64\n    minimum: 1\n    type: integer\nrequired:\n- model\n- name\n- gpu-type\n- gpu-count\n- replicas\ntype: object\n"),
+			Long:    cli.Markdown("Deploy a model on an inference server\n## Request Schema (application/json)\n\ndescription: Deploy an AI model onto a set of GPUs\nproperties:\n  gpu-count:\n    description: Number of GPUs (1-8)\n    format: int64\n    minimum: 1\n    type: integer\n  gpu-type:\n    description: GPU type family (e.g., gpua5000, gpu3080ti)\n    type: string\n  inference-engine-parameters:\n    description: Optional extra inference engine server CLI args\n    items:\n      type: string\n    type: array\n  inference-engine-version:\n    $ref: '#/components/schemas/inference-engine-version'\n  model:\n    $ref: '#/components/schemas/model-ref'\n  name:\n    description: Deployment name\n    minLength: 1\n    type: string\n  product-name:\n    description: Billing identifier for this deployment. Used by the Router for usage counters and Kafka events.\n    maxLength: 256\n    minLength: 1\n    pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$\n    type: string\n  replicas:\n    description: Number of replicas (1-100)\n    format: int64\n    maximum: 100\n    minimum: 1\n    type: integer\nrequired:\n- model\n- name\n- gpu-type\n- gpu-count\n- replicas\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -17457,7 +17461,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "update-deployment id",
 			Short:   "Update Deployment",
-			Long:    cli.Markdown("Update AI deployment\n## Request Schema (application/json)\n\ndescription: Update AI deployment\nproperties:\n  inference-engine-parameters:\n    description: Optional extra inference engine server CLI args\n    items:\n      type: string\n    type: array\n  inference-engine-version:\n    $ref: '#/components/schemas/inference-engine-version'\n  name:\n    description: Deployment name\n    minLength: 1\n    type: string\ntype: object\n"),
+			Long:    cli.Markdown("Update AI deployment\n## Request Schema (application/json)\n\ndescription: Update AI deployment\nproperties:\n  inference-engine-parameters:\n    description: Extra CLI arguments for the inference engine server. A list replaces the current arguments. An empty list removes all the arguments. Null or no value keeps the current arguments.\n    items:\n      type: string\n    nullable: true\n    type: array\n  inference-engine-version:\n    $ref: '#/components/schemas/inference-engine-version'\n  name:\n    description: Deployment name\n    minLength: 1\n    type: string\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -17534,7 +17538,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "scale-deployment id",
 			Short:   "Scale Deployment",
-			Long:    cli.Markdown("Scale Deployment\n## Request Schema (application/json)\n\ndescription: Scale AI deployment\nproperties:\n  replicas:\n    description: Number of replicas (>=0)\n    format: int64\n    minimum: 0\n    type: integer\nrequired:\n- replicas\ntype: object\n"),
+			Long:    cli.Markdown("Scale Deployment\n## Request Schema (application/json)\n\ndescription: Scale AI deployment\nproperties:\n  replicas:\n    description: Number of replicas (0-100)\n    format: int64\n    maximum: 100\n    minimum: 0\n    type: integer\nrequired:\n- replicas\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -17789,14 +17793,14 @@ func xRegister(subcommand bool) {
 		var examples string
 
 		cmd := &cobra.Command{
-			Use:     "get-user-org-consumption-quota",
-			Short:   "[BETA] Get Organization Consumption Quota",
-			Long:    cli.Markdown("Get per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR)."),
+			Use:     "get-user-org-rate-limit",
+			Short:   "[BETA] Get Organization Rate Limit",
+			Long:    cli.Markdown("Organization rate limit multiplier. Set to 1 to use model defaults."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			Run: func(cmd *cobra.Command, args []string) {
 
-				_, decoded, err := XGetUserOrgConsumptionQuota(params)
+				_, decoded, err := XGetUserOrgRateLimit(params)
 				if err != nil {
 					log.Fatal().Err(err).Msg("Error calling operation")
 				}
@@ -20176,7 +20180,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "create-dbaas-service-grafana name",
 			Short:   "create-dbaas-service-grafana",
-			Long:    cli.Markdown("Create a DBaaS Grafana service\n## Request Schema (application/json)\n\nproperties:\n  fork-from-service:\n    $ref: '#/components/schemas/dbaas-service-name'\n  grafana-settings:\n    $ref: '#/components/schemas/json-schema-grafana'\n  ip-filter:\n    description: Allowed CIDR address blocks for incoming connections\n    items:\n      type: string\n    nullable: true\n    type: array\n  maintenance:\n    description: Automatic maintenance settings\n    properties:\n      dow:\n        description: Day of week for installing updates\n        enum:\n        - saturday\n        - tuesday\n        - never\n        - wednesday\n        - sunday\n        - friday\n        - monday\n        - thursday\n        type: string\n      time:\n        description: Time for installing updates, UTC\n        maxLength: 8\n        minLength: 8\n        type: string\n    required:\n    - dow\n    - time\n    type: object\n  plan:\n    description: Subscription plan\n    maxLength: 128\n    minLength: 1\n    type: string\n  termination-protection:\n    description: Service is protected against termination and powering off\n    type: boolean\nrequired:\n- plan\ntype: object\n"),
+			Long:    cli.Markdown("Create a DBaaS Grafana service\n## Request Schema (application/json)\n\nproperties:\n  fork-from-service:\n    $ref: '#/components/schemas/dbaas-service-name'\n  grafana-settings:\n    $ref: '#/components/schemas/json-schema-grafana'\n  ip-filter:\n    description: Allowed CIDR address blocks for incoming connections\n    items:\n      type: string\n    nullable: true\n    type: array\n  maintenance:\n    description: Automatic maintenance settings\n    properties:\n      dow:\n        description: Day of week for installing updates\n        enum:\n        - saturday\n        - tuesday\n        - never\n        - wednesday\n        - sunday\n        - friday\n        - monday\n        - thursday\n        type: string\n      time:\n        description: Time for installing updates, UTC\n        maxLength: 8\n        minLength: 8\n        type: string\n    required:\n    - dow\n    - time\n    type: object\n  plan:\n    description: Subscription plan\n    maxLength: 128\n    minLength: 1\n    type: string\n  termination-protection:\n    description: Service is protected against termination and powering off\n    type: boolean\n  version:\n    $ref: '#/components/schemas/dbaas-grafana-target-versions'\nrequired:\n- plan\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -20285,7 +20289,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "update-dbaas-service-grafana name",
 			Short:   "Update a DBaaS Grafana service",
-			Long:    cli.Markdown("\n## Request Schema (application/json)\n\nproperties:\n  grafana-settings:\n    $ref: '#/components/schemas/json-schema-grafana'\n  ip-filter:\n    description: Allowed CIDR address blocks for incoming connections\n    items:\n      type: string\n    nullable: true\n    type: array\n  maintenance:\n    description: Automatic maintenance settings\n    properties:\n      dow:\n        description: Day of week for installing updates\n        enum:\n        - saturday\n        - tuesday\n        - never\n        - wednesday\n        - sunday\n        - friday\n        - monday\n        - thursday\n        type: string\n      time:\n        description: Time for installing updates, UTC\n        maxLength: 8\n        minLength: 8\n        type: string\n    required:\n    - dow\n    - time\n    type: object\n  plan:\n    description: Subscription plan\n    maxLength: 128\n    minLength: 1\n    type: string\n  termination-protection:\n    description: Service is protected against termination and powering off\n    type: boolean\ntype: object\n"),
+			Long:    cli.Markdown("\n## Request Schema (application/json)\n\nproperties:\n  grafana-settings:\n    $ref: '#/components/schemas/json-schema-grafana'\n  ip-filter:\n    description: Allowed CIDR address blocks for incoming connections\n    items:\n      type: string\n    nullable: true\n    type: array\n  maintenance:\n    description: Automatic maintenance settings\n    properties:\n      dow:\n        description: Day of week for installing updates\n        enum:\n        - saturday\n        - tuesday\n        - never\n        - wednesday\n        - sunday\n        - friday\n        - monday\n        - thursday\n        type: string\n      time:\n        description: Time for installing updates, UTC\n        maxLength: 8\n        minLength: 8\n        type: string\n    required:\n    - dow\n    - time\n    type: object\n  plan:\n    description: Subscription plan\n    maxLength: 128\n    minLength: 1\n    type: string\n  termination-protection:\n    description: Service is protected against termination and powering off\n    type: boolean\n  version:\n    description: Grafana major version\n    type: string\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -26734,7 +26738,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "create-kms-key",
 			Short:   "Create KMS Key",
-			Long:    cli.Markdown("Create a customer-managed unique KMS Key in your organization. A KMS Key is a logical representation of a cryptographic key material. It also includes metadata such as a UUID, a name and its state.\n## Request Schema (application/json)\n\nproperties:\n  description:\n    description: An optional detailed description providing additional context about the key's intended use case.\n    maxLength: 1024\n    type: string\n  key-spec:\n    default: AES_256\n    description: The cryptographic key specification defining the key's algorithm and, for asymmetric keys, its curve or modulus size.\n    enum:\n    - AES_256\n    - ECC_NIST_P256\n    - ECC_NIST_P384\n    - ECC_NIST_P521\n    - ECC_EDWARDS25519\n    - RSA_3072\n    - RSA_4096\n    - ML_DSA_65\n    - ML_DSA_87\n    type: string\n  multi-zone:\n    default: false\n    description: True if this is a multi-zone key.\n    type: boolean\n  name:\n    description: A human-readable display name uniquely identifying the KMS key within the tenant space.\n    type: string\n  source:\n    default: exoscale-kms\n    description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store.\n    enum:\n    - exoscale-kms\n    - external-key-store\n    type: string\n  usage:\n    default: encrypt-decrypt\n    enum:\n    - encrypt-decrypt\n    - sign-verify\n    type: string\n  xks:\n    $ref: '#/components/schemas/xks-key'\nrequired:\n- name\ntype: object\n"),
+			Long:    cli.Markdown("Create a customer-managed unique KMS Key in your organization. A KMS Key is a logical representation of a cryptographic key material. It also includes metadata such as a UUID, a name and its state.\n## Request Schema (application/json)\n\nproperties:\n  description:\n    description: An optional detailed description providing additional context about the key's intended use case.\n    maxLength: 1024\n    type: string\n  key-spec:\n    default: AES_256\n    description: The cryptographic key specification defining the key's algorithm and, for asymmetric keys, its curve or modulus size.\n    enum:\n    - AES_256\n    - ECC_NIST_P256\n    - ECC_NIST_P384\n    - ECC_NIST_P521\n    - ECC_EDWARDS25519\n    - RSA_3072\n    - RSA_4096\n    - ML_DSA_65\n    - ML_DSA_87\n    type: string\n  multi-zone:\n    default: false\n    description: True if this is a multi-zone key.\n    type: boolean\n  name:\n    description: A human-readable display name uniquely identifying the KMS key within the tenant space (1 to 256 characters).\n    maxLength: 256\n    minLength: 1\n    type: string\n  source:\n    default: exoscale-kms\n    description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store.\n    enum:\n    - exoscale-kms\n    - external-key-store\n    type: string\n  usage:\n    default: encrypt-decrypt\n    enum:\n    - encrypt-decrypt\n    - sign-verify\n    type: string\n  xks:\n    $ref: '#/components/schemas/xks-key'\nrequired:\n- name\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -27077,7 +27081,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "encrypt id",
 			Short:   "Encrypt",
-			Long:    cli.Markdown("Encrypts a plaintext.\n## Request Schema (application/json)\n\nproperties:\n  encryption-algorithm:\n    description: The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.\n    enum:\n    - AES_256\n    - RSAES_OAEP_SHA_256\n    type: string\n  encryption-context:\n    description: Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity.\n    format: byte\n    nullable: true\n    type: string\n  plaintext:\n    description: The Base64-encoded plaintext data you wish to encrypt (1-4096 decoded bytes).\n    format: byte\n    maxLength: 5464\n    minLength: 1\n    type: string\nrequired:\n- plaintext\ntype: object\n"),
+			Long:    cli.Markdown("Encrypts a plaintext.\n## Request Schema (application/json)\n\nproperties:\n  encryption-algorithm:\n    description: The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.\n    enum:\n    - AES_256\n    - RSAES_OAEP_SHA_256\n    type: string\n  encryption-context:\n    description: Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity (up to 6144 decoded bytes).\n    format: byte\n    maxLength: 8192\n    nullable: true\n    type: string\n  plaintext:\n    description: The Base64-encoded plaintext data you wish to encrypt (1-4096 decoded bytes).\n    format: byte\n    maxLength: 5464\n    minLength: 1\n    type: string\nrequired:\n- plaintext\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -27116,7 +27120,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "generate-data-key id",
 			Short:   "Generate Data Encryption Key",
-			Long:    cli.Markdown("Generate a Data Encryption Key from a given KMS Key.\n## Request Schema (application/json)\n\nproperties:\n  bytes-count:\n    maximum: 1024\n    minimum: 1\n    type: integer\n  encryption-context:\n    description: Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope.\n    format: byte\n    nullable: true\n    type: string\n  key-spec:\n    enum:\n    - AES-256\n    type: string\ntype: object\n"),
+			Long:    cli.Markdown("Generate a Data Encryption Key from a given KMS Key.\n## Request Schema (application/json)\n\nproperties:\n  bytes-count:\n    maximum: 1024\n    minimum: 1\n    type: integer\n  encryption-context:\n    description: Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope (up to 6144 decoded bytes).\n    format: byte\n    maxLength: 8192\n    nullable: true\n    type: string\n  key-spec:\n    enum:\n    - AES-256\n    type: string\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -27225,7 +27229,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "re-encrypt id",
 			Short:   "Re-encrypt",
-			Long:    cli.Markdown("Decrypts an existing ciphertext using its original key material and re-encrypts the underlying plaintext using a specified KMS key or the latest key material of the same KMS Key. Source and destination keys must belong to the same key family. IAM policies are evaluated for both the source and the destination key.\n## Request Schema (application/json)\n\nproperties:\n  destination:\n    properties:\n      encryption-algorithm:\n        description: The encryption algorithm the destination key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.\n        enum:\n        - AES_256\n        - RSAES_OAEP_SHA_256\n        type: string\n      encryption-context:\n        description: Optional new Base64-encoded encryption context to apply under the target destination envelope.\n        format: byte\n        nullable: true\n        type: string\n      key:\n        description: The ID of the target key chosen to encapsulate the newly shifted data translation.\n        format: uuid\n        type: string\n    required:\n    - key\n    type: object\n  source:\n    properties:\n      ciphertext:\n        description: The Base64-encoded encrypted payload package ready to undergo source-side key decryption.\n        format: byte\n        type: string\n      encryption-algorithm:\n        description: The encryption algorithm the source key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.\n        enum:\n        - AES_256\n        - RSAES_OAEP_SHA_256\n        type: string\n      encryption-context:\n        description: Optional Base64-encoded encryption context originally appended to the AAD to confirm package validation rules.\n        format: byte\n        nullable: true\n        type: string\n      key:\n        description: The ID of the source key currently protecting the data payload.\n        format: uuid\n        type: string\n    required:\n    - key\n    - ciphertext\n    type: object\nrequired:\n- source\n- destination\ntype: object\n"),
+			Long:    cli.Markdown("Decrypts an existing ciphertext using its original key material and re-encrypts the underlying plaintext using a specified KMS key or the latest key material of the same KMS Key. Source and destination keys must belong to the same key family. IAM policies are evaluated for both the source and the destination key.\n## Request Schema (application/json)\n\nproperties:\n  destination:\n    properties:\n      encryption-algorithm:\n        description: The encryption algorithm the destination key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.\n        enum:\n        - AES_256\n        - RSAES_OAEP_SHA_256\n        type: string\n      encryption-context:\n        description: Optional new Base64-encoded encryption context to apply under the target destination envelope (up to 6144 decoded bytes).\n        format: byte\n        maxLength: 8192\n        nullable: true\n        type: string\n      key:\n        description: The ID of the target key chosen to encapsulate the newly shifted data translation.\n        format: uuid\n        type: string\n    required:\n    - key\n    type: object\n  source:\n    properties:\n      ciphertext:\n        description: The Base64-encoded encrypted payload package ready to undergo source-side key decryption.\n        format: byte\n        type: string\n      encryption-algorithm:\n        description: The encryption algorithm the source key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.\n        enum:\n        - AES_256\n        - RSAES_OAEP_SHA_256\n        type: string\n      encryption-context:\n        description: Optional Base64-encoded encryption context originally appended to the AAD to confirm package validation rules.\n        format: byte\n        nullable: true\n        type: string\n      key:\n        description: The ID of the source key currently protecting the data payload.\n        format: uuid\n        type: string\n    required:\n    - key\n    - ciphertext\n    type: object\nrequired:\n- source\n- destination\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -28627,7 +28631,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "create-security-group",
 			Short:   "Create a Security Group",
-			Long:    cli.Markdown("\n## Request Schema (application/json)\n\nproperties:\n  description:\n    description: Security Group description\n    maxLength: 255\n    type: string\n  name:\n    description: Security Group name\n    maxLength: 255\n    minLength: 1\n    type: string\nrequired:\n- name\ntype: object\n"),
+			Long:    cli.Markdown("\n## Request Schema (application/json)\n\nproperties:\n  description:\n    description: Security Group description\n    maxLength: 255\n    type: string\n  labels:\n    $ref: '#/components/schemas/labels'\n  name:\n    description: Security Group name\n    maxLength: 255\n    minLength: 1\n    type: string\nrequired:\n- name\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			Run: func(cmd *cobra.Command, args []string) {
@@ -28686,6 +28690,7 @@ func xRegister(subcommand bool) {
 		root.AddCommand(cmd)
 
 		cmd.Flags().String("visibility", "", "")
+		cmd.Flags().String("labels", "", "")
 
 		cli.SetCustomFlags(cmd)
 
@@ -28773,7 +28778,7 @@ func xRegister(subcommand bool) {
 		cmd := &cobra.Command{
 			Use:     "update-security-group id",
 			Short:   "Update a Security Group",
-			Long:    cli.Markdown("\n## Request Schema (application/json)\n\nproperties:\n  description:\n    description: Security Group description\n    maxLength: 255\n    type: string\n  name:\n    description: Security Group name\n    maxLength: 255\n    minLength: 1\n    type: string\ntype: object\n"),
+			Long:    cli.Markdown("\n## Request Schema (application/json)\n\nproperties:\n  description:\n    description: Security Group description\n    maxLength: 255\n    type: string\n  labels:\n    $ref: '#/components/schemas/labels'\n  name:\n    description: Security Group name\n    maxLength: 255\n    minLength: 1\n    type: string\ntype: object\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			Run: func(cmd *cobra.Command, args []string) {
